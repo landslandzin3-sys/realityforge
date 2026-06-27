@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Reality Forge - Protótipo V2</title>
+<style>
+:root{
+  --bg:#000;
+  --panel:#07070b;
+  --panel2:#101018;
+  --panel3:#171722;
+  --text:#f4f4f4;
+  --muted:#9999ad;
+  --line:#2a2a35;
+  --white:#fff;
+  --green:#9cffb0;
+  --consoleH:clamp(118px, 26dvh, 182px);
+  --modalGap:clamp(8px, 2.2vw, 22px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100dvh;overflow:hidden;background:#000;color:var(--text);font-family:"Courier New",monospace;image-rendering:pixelated}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+#splash{
+  position:fixed;inset:0;background:#000;z-index:80;display:flex;align-items:center;justify-content:center;
+  animation:splashGone .7s ease 2.35s forwards
+}
+#splash div{
+  font-size:clamp(15px,3vw,34px);letter-spacing:3px;text-align:center;text-shadow:0 0 15px #fff;
+  animation:splashText 2.2s ease forwards
+}
+@keyframes splashText{
+  0%{opacity:0;transform:scale(.75);filter:blur(6px)}
+  30%{opacity:1;transform:scale(1);filter:blur(0)}
+  75%{opacity:1}
+  100%{opacity:0;transform:scale(1.08)}
+}
+@keyframes splashGone{to{opacity:0;visibility:hidden}}
+
+#menu{
+  position:fixed;inset:0;z-index:70;background:
+    radial-gradient(circle at 50% 42%, rgba(255,255,255,.08), transparent 31%),
+    linear-gradient(#020205,#000);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;transition:.65s ease
+}
+#title{
+  text-transform:uppercase;letter-spacing:7px;font-size:clamp(42px,8vw,108px);margin-top:-15vh;
+  text-shadow:4px 4px 0 #222,0 0 14px rgba(255,255,255,.8);
+  animation:titleFloat 2s ease-in-out infinite
+}
+@keyframes titleFloat{50%{transform:translateY(-10px)}}
+#menuBox{
+  margin-top:38px;border:2px solid #fff;background:rgba(0,0,0,.72);box-shadow:0 0 25px rgba(255,255,255,.16);
+  padding:18px;width:min(560px,92vw);display:grid;gap:12px
+}
+#menuBox label{font-size:13px;color:#ddd;display:grid;gap:6px}
+#menuBox select,#menuBox input{background:#050507;color:#fff;border:1px solid #444;padding:12px}
+#play{
+  background:#fff;color:#000;border:0;padding:16px 40px;font-weight:900;font-size:24px;letter-spacing:2px;
+  box-shadow:0 0 0 4px #222,0 0 18px rgba(255,255,255,.35);animation:playPulse 1.25s infinite
+}
+@keyframes playPulse{50%{filter:brightness(.75);transform:scale(1.015)}}
+.menuOut{opacity:0;pointer-events:none;transform:scale(1.04)}
+
+#game{position:fixed;inset:0;display:none;background:#000;height:100dvh;overflow:hidden}
+#viewport{
+  position:absolute;left:0;right:0;top:0;bottom:var(--consoleH);background:#000;overflow:hidden;cursor:grab;min-height:120px;
+}
+#viewport.dragging{cursor:grabbing}
+#world{
+  position:absolute;left:0;bottom:0;height:max(900px, calc(100% + 650px));width:2400px;transform:translate(0,0);
+  background:#000;transform-origin:left bottom
+}
+#scanlines{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 5px,rgba(255,255,255,.06) 6px);opacity:.45}
+#voidStars{position:absolute;inset:0;pointer-events:none;opacity:.18;background-image:radial-gradient(#fff 1px, transparent 1px);background-size:41px 41px;background-position:7px 13px}
+#groundLine{
+  position:absolute;left:0;bottom:12px;width:100%;height:8px;
+  border-top:2px solid #fff;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.95) 0 2px, rgba(80,80,80,.95) 2px 3px, transparent 3px 7px);
+  box-shadow:0 2px 0 rgba(255,255,255,.18);
+}
+.entity{
+  position:absolute;bottom:20px;left:0;image-rendering:pixelated;transform-origin:center bottom;
+  pointer-events:auto;z-index:5;cursor:grab;
+}
+.entity.dragging{cursor:grabbing;filter:drop-shadow(0 0 10px #fff)}
+.entity canvas{image-rendering:pixelated;display:block}
+.entityName{
+  position:absolute;left:50%;bottom:100%;transform:translateX(-50%);font-size:11px;white-space:nowrap;
+  padding:2px 5px;background:#000;border:1px solid #333;color:#fff;opacity:.92
+}
+.entityShadow{
+  position:absolute;left:12%;right:12%;height:4px;bottom:-5px;background:rgba(255,255,255,.16);filter:blur(1px)
+}
+#biomeTag{
+  position:absolute;left:12px;bottom:calc(var(--consoleH) + 12px);z-index:20;background:rgba(0,0,0,.84);
+  border:1px solid #444;padding:8px 10px;font-size:13px
+}
+#biomeTag b{color:#fff}
+
+#consoleWrap{
+  position:absolute;left:0;right:0;bottom:0;height:var(--consoleH);background:linear-gradient(#08080d,#010102);
+  border-top:2px solid #292935;z-index:30;display:grid;grid-template-columns:clamp(50px, 9vw, 72px) 1fr;min-height:0
+}
+#star{
+  margin:clamp(7px, 1.8vw, 13px);width:clamp(36px, 7vw, 48px);height:clamp(36px, 7vw, 48px);background:#07070a;color:#fff;border:2px solid #fff;font-size:clamp(20px, 4vw, 28px);
+  box-shadow:0 0 15px rgba(255,255,255,.17);animation:starPulse 1.9s infinite
+}
+#star:hover{background:#fff;color:#000}
+@keyframes starPulse{50%{transform:rotate(8deg) scale(1.08)}}
+#consoleArea{padding:clamp(6px, 1.6dvh, 10px) 12px clamp(6px, 1.6dvh, 10px) 0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(4px, 1dvh, 7px);min-height:0;overflow:hidden}
+#consoleHint{font-size:clamp(10px, 1.8dvh, 12px);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#terminal{
+  background:#000;border:1px solid #30303b;padding:clamp(5px, 1dvh, 8px);overflow:auto;white-space:pre-wrap;color:#adffc1;font-size:clamp(11px, 1.9dvh, 13px);line-height:1.25;min-height:0;
+}
+#cmdRow{display:grid;grid-template-columns:minmax(0,1fr) clamp(70px, 14vw, 105px);gap:8px}
+#cmd{background:#050507;color:#fff;border:1px solid #444;padding:clamp(7px, 1.5dvh, 11px);outline:none;min-width:0}
+#run{background:#fff;color:#000;border:0;font-weight:900}
+#run:disabled,#cmd:disabled{opacity:.5;cursor:not-allowed}
+#starMenu{
+  position:absolute;left:13px;bottom:calc(var(--consoleH) + 11px);width:min(230px, calc(100vw - 26px));z-index:35;border:2px solid #fff;background:#050508;padding:10px;display:none;
+  box-shadow:0 0 30px rgba(255,255,255,.16)
+}
+#starMenu button{display:block;width:100%;margin:6px 0;background:#111;color:#fff;border:1px solid #333;padding:clamp(9px, 1.8dvh, 13px);text-align:left}
+#starMenu button:hover{background:#fff;color:#000}
+
+.modal{
+  position:fixed;inset:var(--modalGap) var(--modalGap) calc(var(--consoleH) + var(--modalGap)) var(--modalGap);z-index:50;display:none;background:rgba(5,5,10,.985);
+  border:2px solid #fff;box-shadow:0 0 40px rgba(255,255,255,.12);overflow:hidden
+}
+.modalHeader{height:52px;background:#000;border-bottom:1px solid #333;display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+.modalHeader h2{margin:0;font-size:18px;letter-spacing:2px}
+.close{background:#fff;color:#000;border:0;font-weight:900;padding:8px 12px}
+.tabs{display:flex;gap:8px;padding:10px;border-bottom:1px solid #252532;flex-wrap:wrap}
+.tabs button{background:#111;color:#fff;border:1px solid #333;padding:10px 12px}
+.tabs button.active{background:#fff;color:#000}
+.modalBody{height:calc(100% - 105px);overflow:auto;padding:12px}
+.workArea{display:grid;grid-template-columns:minmax(300px,42%) 1fr;gap:12px;min-height:100%}
+.panel{background:#08080d;border:1px solid #282832;padding:12px}
+.panelTitle{font-size:15px;margin:0 0 10px;border-left:4px solid #fff;padding-left:8px}
+.formGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px}
+.formGrid label{display:grid;gap:5px;font-size:12px;color:#d3d3de}
+.formGrid input,.formGrid select,.formGrid textarea{
+  background:#050507;color:#fff;border:1px solid #383842;padding:8px;min-width:0
+}
+textarea{min-height:68px;resize:vertical}
+.section{
+  grid-column:1/-1;background:#11111a;border-left:4px solid #fff;padding:8px 10px;margin-top:6px;font-weight:bold;color:#fff
+}
+.hint{font-size:10px;color:#9393a5}
+.saveBar{
+  position:sticky;bottom:0;z-index:3;background:#050508;border-top:1px solid #333;padding:10px 0;display:flex;gap:8px;flex-wrap:wrap
+}
+.primary{background:#fff;color:#000;border:0;font-weight:900;padding:11px 14px}
+.secondary{background:#111;color:#fff;border:1px solid #444;padding:11px 14px}
+.danger{background:#220808;color:#ffb5b5;border:1px solid #803333;padding:11px 14px}
+#objectTab,#biomeTab,#savedTab{display:none}
+#objectTab.active,#biomeTab.active,#savedTab.active{display:block}
+
+.pixelEditor{display:grid;gap:10px}
+.pixelToolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.pixelToolbar label{display:grid;gap:4px;font-size:12px;color:#ddd}
+.pixelToolbar input,.pixelToolbar select{background:#050507;color:#fff;border:1px solid #444;padding:8px}
+.toolButtons{display:flex;gap:6px;flex-wrap:wrap}
+.toolButtons button{background:#111;color:#fff;border:1px solid #444;padding:8px}
+.toolButtons button.active{background:#fff;color:#000}
+.canvasBox{
+  overflow:auto;background:#111;border:1px solid #333;min-height:330px;display:flex;align-items:center;justify-content:center;padding:14px;
+  background-image:linear-gradient(45deg,#171717 25%,transparent 25%),linear-gradient(-45deg,#171717 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#171717 75%),linear-gradient(-45deg,transparent 75%,#171717 75%);
+  background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0
+}
+.pixelCanvas{image-rendering:pixelated;border:2px solid #fff;background:transparent;touch-action:none}
+.savedGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.card{border:1px solid #333;background:#0a0a0f;padding:10px;display:grid;gap:7px}
+.card b{font-size:15px}
+.mini{font-size:12px;color:#aaa;line-height:1.35}
+.preview{width:64px;height:64px;image-rendering:pixelated;border:1px solid #333;background:#111}
+#varList{display:grid;gap:8px}
+@media(max-width:900px){
+  .workArea{grid-template-columns:1fr}
+  .modal{inset:10px 10px calc(var(--consoleH) + 10px) 10px}
+}
+@media(max-height:560px){
+  :root{--consoleH:clamp(96px, 30dvh, 132px)}
+  #consoleHint{display:none}
+  #consoleArea{grid-template-rows:minmax(0,1fr) auto}
+  #terminal{font-size:11px}
+  .modalHeader{height:42px}
+  .tabs{padding:6px;gap:5px}
+  .tabs button{padding:7px 8px}
+  .modalBody{height:calc(100% - 83px);padding:8px}
+  .canvasBox{min-height:210px}
+}
+@media(max-width:560px){
+  #title{font-size:clamp(32px,12vw,58px);letter-spacing:3px}
+  #menuBox{padding:12px}
+  #cmdRow{grid-template-columns:1fr 62px}
+  #run{font-size:12px}
+  #biomeTag{left:7px;font-size:11px;padding:6px 8px}
+}
+
+/* WORLD SELECTOR */
+#worldSelect{
+  position:fixed;inset:0;z-index:65;background:
+    radial-gradient(circle at 50% 35%, rgba(255,255,255,.08), transparent 34%),
+    linear-gradient(#020205,#000);
+  display:none;color:#fff;padding:clamp(10px,2vw,22px);overflow:auto
+}
+.worldShell{max-width:1180px;margin:0 auto;display:grid;gap:14px}
+.worldTop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.worldTop h2{margin:0;font-size:clamp(24px,5vw,52px);letter-spacing:3px;text-transform:uppercase;text-shadow:0 0 12px #fff}
+.worldGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.worldCard{
+  border:2px solid #fff;background:#09090d;min-height:285px;display:grid;grid-template-rows:128px auto;
+  box-shadow:0 0 18px rgba(255,255,255,.12);overflow:hidden
+}
+.worldCover{background:#111;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.worldCover img{width:100%;height:100%;object-fit:cover;image-rendering:auto}
+.worldCoverFallback{font-size:46px;opacity:.85;text-shadow:0 0 12px #fff}
+.worldInfo{padding:10px;display:grid;gap:7px}
+.worldInfo b{font-size:17px}
+.worldInfo .mini{min-height:34px}
+.worldActions{display:flex;gap:7px;flex-wrap:wrap}
+.plusWorldCard,.plusSavedCard{
+  border:2px dashed #fff;background:rgba(255,255,255,.04);min-height:220px;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:10px;text-align:center;cursor:pointer
+}
+.plusWorldCard:hover,.plusSavedCard:hover{background:#fff;color:#000}
+.plusIcon{font-size:64px;font-weight:900;line-height:1}
+#worldCreator{
+  display:none;border:2px solid #fff;background:rgba(5,5,10,.96);padding:12px;box-shadow:0 0 22px rgba(255,255,255,.15)
+}
+#worldCreator h3{margin:0 0 10px}
+.worldForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px}
+.worldForm label{display:grid;gap:5px;font-size:12px;color:#ddd}
+.worldForm input,.worldForm select,.worldForm textarea{background:#050507;color:#fff;border:1px solid #444;padding:9px}
+.worldForm textarea{min-height:74px}
+.biomeChoices{grid-column:1/-1;border:1px solid #333;padding:9px;background:#08080d;display:grid;gap:6px}
+.biomeChoicesTitle{font-size:13px;color:#fff;font-weight:bold}
+.biomeCheckGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+.biomeCheckGrid label{display:flex;align-items:center;gap:6px;background:#111;padding:7px;border:1px solid #333}
+#worldCoverPreview{width:100%;height:90px;object-fit:cover;border:1px solid #444;background:#111;display:none}
+@media(max-height:560px){
+  #worldSelect{padding:8px}
+  .worldCard{grid-template-rows:86px auto;min-height:220px}
+  .worldCoverFallback{font-size:32px}
+  .worldTop h2{font-size:24px}
+}
+
+
+/* ANIMATION EDITOR */
+.animationEditor{
+  margin-top:12px;border:1px solid #333;background:#08080d;padding:10px;display:grid;gap:9px
+}
+.animationEditor h3{margin:0;font-size:15px;border-left:4px solid #fff;padding-left:8px}
+.animGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.animGrid label{display:grid;gap:4px;font-size:12px;color:#ddd}
+.animGrid input,.animGrid select{background:#050507;color:#fff;border:1px solid #444;padding:8px}
+.frameStrip{display:flex;gap:7px;overflow:auto;padding:8px;background:#050507;border:1px solid #333;min-height:74px}
+.frameCard{min-width:64px;border:1px solid #444;background:#111;padding:4px;display:grid;gap:4px;text-align:center;font-size:10px}
+.frameCard canvas{width:48px;height:48px;image-rendering:pixelated;border:1px solid #333;background:#000;margin:auto}
+.creatureMood{
+  position:absolute;left:50%;bottom:calc(100% + 17px);transform:translateX(-50%);
+  font-size:10px;white-space:nowrap;padding:2px 5px;background:#070711;border:1px solid #444;color:#d7f7ff;opacity:.92
+}
+.construction{
+  position:absolute;bottom:20px;image-rendering:pixelated;font-size:11px;text-align:center;color:#fff;z-index:1;pointer-events:none;
+}
+.construction canvas{image-rendering:pixelated;display:block;margin:auto}
+.construction .builtLabel{display:block;background:rgba(0,0,0,.65);border:1px solid #333;padding:1px 4px;margin-top:2px}
+.construction .hut{
+  width:54px;height:38px;background:#392514;border:1px solid #a57845;position:relative;box-shadow:0 0 0 2px #110a04 inset
+}
+.construction .hut:before{
+  content:"";position:absolute;left:-7px;right:-7px;top:-18px;height:20px;background:#5b3518;
+  clip-path:polygon(50% 0,100% 100%,0 100%);border:1px solid #b98443
+}
+.construction .hut:after{
+  content:"";position:absolute;left:22px;bottom:0;width:11px;height:18px;background:#0b0603;border:1px solid #b98443
+}
+
+
+.visualEffect{
+  position:absolute;
+  bottom:20px;
+  left:0;
+  image-rendering:pixelated;
+  z-index:9;
+  pointer-events:none;
+  transform-origin:center center;
+}
+.visualEffect canvas{
+  display:block;
+  image-rendering:pixelated;
+}
+.effectEditor{
+  margin-top:12px;
+  border:1px solid #333;
+  background:#08080d;
+  padding:10px;
+  display:grid;
+  gap:9px;
+}
+.effectEditor h3{
+  margin:0;
+  font-size:15px;
+  border-left:4px solid #fff;
+  padding-left:8px;
+}
+.effectHint{
+  font-size:12px;
+  color:#aaa;
+  line-height:1.35;
+}
+
+</style>
+</head>
+<body>
+<div id="splash"><div>A game powered by Shit Experiences</div></div>
+
+<section id="menu">
+  <div id="title">Reality Forge</div>
+  <div id="menuBox">
+    <button id="play">Play</button>
+  </div>
+</section>
+
+<section id="worldSelect">
+  <div class="worldShell">
+    <div class="worldTop">
+      <h2>Escolha o mundo</h2>
+      <button class="secondary" onclick="backToMainMenu()">Voltar</button>
+    </div>
+
+    <div id="worldCreator">
+      <h3>Criar novo mundo</h3>
+      <div class="worldForm">
+        <label>Nome do mundo:<input id="worldName" placeholder="ex: Mundo Vazio"></label>
+        <label>Descrição:<textarea id="worldDesc" placeholder="Descreva o mapa..."></textarea></label>
+        <label>Tamanho:
+          <select id="newWorldSizePreset" onchange="toggleNewWorldCustom()">
+            <option value="1200">Pequeno - 1200 px</option>
+            <option value="2400" selected>Médio - 2400 px</option>
+            <option value="4200">Grande - 4200 px</option>
+            <option value="9000">Infinito fake - 9000 px</option>
+            <option value="custom">Personalizado</option>
+          </select>
+        </label>
+        <label id="newWorldCustomLabel" style="display:none">Pixels do mundo:<input id="newWorldCustomSize" type="number" min="500" max="50000" value="2400"></label>
+        <label>Modo de fundo:
+          <select id="worldVoidMode">
+            <option value="Vazio preto">Vazio preto</option>
+            <option value="Céu do primeiro bioma">Céu do primeiro bioma</option>
+            <option value="Noite com pixels">Noite com pixels</option>
+          </select>
+        </label>
+        <label>Gravidade global:<input id="worldGravity" type="number" value="9.8"></label>
+        <label>Salvar mundo / persistência:
+          <select id="worldPersistent">
+            <option value="Sim" selected>Sim - continuar igual ao reentrar</option>
+            <option value="Não">Não - resetar ao entrar</option>
+          </select>
+        </label>
+        <label>Capa do mundo:
+          <input id="worldCoverInput" type="file" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp,image/bmp,image/svg+xml" onchange="loadWorldCover(event)">
+          <img id="worldCoverPreview" alt="Prévia da capa">
+        </label>
+        <label>Regras especiais:<textarea id="worldRules" placeholder="Ex: só nasce criatura no bioma X..."></textarea></label>
+
+        <div class="biomeChoices">
+          <div class="biomeChoicesTitle">Biomas que existem nesse mundo</div>
+          <div id="worldBiomeChoices" class="biomeCheckGrid"></div>
+          <span class="mini">Se nenhum for escolhido, o mundo usa o bioma Natural.</span>
+        </div>
+      </div>
+      <div class="saveBar">
+        <button class="primary" onclick="saveWorld()">Salvar mundo</button>
+        <button class="secondary" onclick="hideWorldCreator()">Cancelar</button>
+      </div>
+    </div>
+
+    <div id="worldGrid" class="worldGrid"></div>
+  </div>
+</section>
+
+<section id="game">
+  <div id="viewport">
+    <div id="world">
+      <div id="voidStars"></div>
+      <div id="groundLine"></div>
+    </div>
+    <div id="scanlines"></div>
+  </div>
+
+  <div id="biomeTag">Bioma atual: <b id="currentBiome">Natural</b></div>
+
+  <div id="starMenu">
+    <button onclick="openCreate()">★ Create</button>
+    <button onclick="openVariable()">◆ Variable</button>
+  </div>
+
+  <div id="consoleWrap">
+    <button id="star">★</button>
+    <div id="consoleArea">
+      <div id="consoleHint">Depois do boot, digite <b>help</b>. Arraste criaturas/objetos para mexer neles. Use <b>.create Nome</b>.</div>
+      <div id="terminal"></div>
+      <div id="cmdRow">
+        <input id="cmd" disabled placeholder="Console iniciando..." autocomplete="off">
+        <button id="run" disabled>Run</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="createModal" class="modal">
+  <div class="modalHeader">
+    <h2>CREATE FORGE</h2>
+    <button class="close" onclick="closeModal('createModal')">X</button>
+  </div>
+  <div class="tabs">
+    <button id="tabObjBtn" class="active" onclick="setCreateTab('object')">Objeto completo</button>
+    <button id="tabBioBtn" onclick="setCreateTab('biome')">Bioma</button>
+    <button id="tabSavedBtn" onclick="setCreateTab('saved')">Salvos</button>
+  </div>
+  <div class="modalBody">
+    <div id="objectTab" class="active">
+      <div class="workArea">
+        <div class="panel">
+          <h3 class="panelTitle">Editor de desenho do objeto</h3>
+          <div id="objectPixelEditor" class="pixelEditor"></div>
+          <div id="animationEditor" class="animationEditor">
+            <h3>Editor de animação por keyframes</h3>
+            <div class="animGrid">
+              <label>Ação:
+                <select id="animAction" onchange="renderAnimationFrames()">
+                  <option>Idle</option>
+                  <option>Andar</option>
+                  <option>Correr</option>
+                  <option>Atacar</option>
+                  <option>Fugir</option>
+                  <option>Construir</option>
+                  <option>Voar</option>
+                </select>
+              </label>
+              <label>Duração do frame (ms):<input id="animFrameMs" type="number" value="180" min="50" max="2000"></label>
+            </div>
+            <div class="toolButtons">
+              <button onclick="addAnimationFrame()">+ Adicionar keyframe do desenho atual</button>
+              <button onclick="playAnimationPreview()">Preview</button>
+              <button onclick="deleteLastAnimationFrame()">Apagar último</button>
+              <button onclick="clearAnimationAction()">Limpar ação</button>
+            </div>
+            <div class="mini">Exemplo: escolha ação “Andar”, desenhe a pose 1, adicione keyframe, mude o desenho para pose 2 e adicione outro keyframe. A criatura usa essa animação quando anda.</div>
+            <div id="animFrames" class="frameStrip"></div>
+          </div>
+
+          <div id="effectEditor" class="effectEditor">
+            <h3>Editor de efeitos por keyframes</h3>
+            <div class="animGrid">
+              <label>Tipo de efeito:
+                <select id="effectAction" onchange="renderEffectFrames()">
+                  <option>Ataque</option>
+                  <option>Morte</option>
+                </select>
+              </label>
+              <label>Duração do frame (ms):<input id="effectFrameMs" type="number" value="120" min="40" max="2000"></label>
+            </div>
+            <div class="toolButtons">
+              <button onclick="addEffectFrame()">+ Adicionar keyframe do desenho atual</button>
+              <button onclick="playEffectPreview()">Preview do efeito</button>
+              <button onclick="deleteLastEffectFrame()">Apagar último</button>
+              <button onclick="clearEffectAction()">Limpar efeito</button>
+            </div>
+            <div class="effectHint">
+              Para criar um efeito: desenhe no editor de pixel, escolha Ataque ou Morte, e adicione keyframes.
+              O efeito fica salvo junto com a criatura.
+            </div>
+            <div id="effectFrames" class="frameStrip"></div>
+          </div>
+
+        </div>
+        <div class="panel">
+          <h3 class="panelTitle">Definições do objeto</h3>
+          <div id="objectForm" class="formGrid"></div>
+          <div class="saveBar">
+            <button class="primary" onclick="saveObject()">Salvar objeto</button>
+            <button class="secondary" onclick="switchForgeType('creature')">Criar criatura</button>
+            <button class="secondary" onclick="fillStone()">Exemplo Pedra</button>
+            <button class="secondary" onclick="fillCreatureExample()">Exemplo Criatura</button>
+            <button class="secondary" onclick="spawnUnsavedObject()">Testar sem salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="biomeTab">
+      <div class="workArea">
+        <div class="panel">
+          <h3 class="panelTitle">Editor de desenho do mapa</h3>
+          <div id="biomePixelEditor" class="pixelEditor"></div>
+        </div>
+        <div class="panel">
+          <h3 class="panelTitle">Definições do bioma</h3>
+          <div id="biomeForm" class="formGrid"></div>
+          <div class="saveBar">
+            <button class="primary" onclick="saveBiome()">Salvar bioma</button>
+            <button class="secondary" onclick="fillBiome()">Carregar exemplo Floresta Cinza</button>
+            <button class="secondary" onclick="applyUnsavedBiome()">Aplicar sem salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="savedTab">
+      <div class="panel">
+        <h3 class="panelTitle">Criações salvas</h3>
+        <div id="savedList" class="savedGrid"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="variableModal" class="modal">
+  <div class="modalHeader">
+    <h2>VARIABLE FORGE</h2>
+    <button class="close" onclick="closeModal('variableModal')">X</button>
+  </div>
+  <div class="modalBody">
+    <div class="panel">
+      <div class="formGrid">
+        <label>Nome da variável:<input id="varName" placeholder="ex: gravidadeGlobal"></label>
+        <label>Valor:<input id="varValue" placeholder="ex: 9.8"></label>
+      </div>
+      <div class="saveBar">
+        <button class="primary" onclick="saveVariable()">Salvar variável</button>
+        <button class="secondary" onclick="printVariables()">Mostrar no console</button>
+      </div>
+      <h3 class="panelTitle">Variáveis atuais</h3>
+      <div id="varList"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const OBJECT_FIELDS = [{"section": "Tipo de criação"}, {"name": "Tipo de criação", "type": "select", "options": ["Objeto", "Estrutura", "Item", "Planta", "Líquido", "Ferramenta", "Outro"], "default": "Objeto"}, {"section": "Identidade"}, {"name": "Nome", "type": "text", "default": "", "hint": "Nome usado no comando .create Nome"}, {"name": "Descrição", "type": "textarea", "default": ""}, {"name": "Categoria", "type": "select", "options": ["Objeto", "Planta", "Estrutura", "Item", "Líquido", "Ferramenta", "Outro"], "default": "Objeto"}, {"name": "Tamanho", "type": "text", "default": "16 x 16"}, {"name": "Massa", "type": "number", "default": "1", "hint": "kg; afeta empurrão e física futura"}, {"name": "Peso", "type": "number", "default": "1", "hint": "kg"}, {"name": "Material", "type": "select", "options": ["Pedra", "Madeira", "Metal", "Gelo", "Terra", "Vidro", "Carne", "Água", "Fogo", "Outro"], "default": "Pedra"}, {"name": "Cor principal", "type": "color", "default": "#ffffff"}, {"section": "Desenho / Pixel Art"}, {"name": "Fundo do desenho", "type": "select", "options": ["Transparente", "Com cor"], "default": "Transparente"}, {"name": "Cor do fundo", "type": "color", "default": "#000000"}, {"name": "Transparência", "type": "range", "default": "0", "min": "0", "max": "100", "hint": "0 a 100%"}, {"name": "Animação", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"section": "Física"}, {"name": "Afetado pela gravidade", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Gravidade do objeto", "type": "number", "default": "9.8"}, {"name": "Pode voar", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Velocidade máxima", "type": "number", "default": "0"}, {"name": "Pode rolar", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Atrito", "type": "number", "default": "0.5"}, {"name": "Elasticidade", "type": "number", "default": "0"}, {"name": "Dureza", "type": "number", "default": "1"}, {"name": "Resistência", "type": "number", "default": "1"}, {"name": "Vida", "type": "number", "default": "10"}, {"name": "Energia", "type": "number", "default": "0"}, {"name": "Pode quebrar", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Pode ser reparado", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Pode ser empurrado", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Pode ser puxado", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Colisão", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Atravessa objetos", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Escalável", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Empilhável", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Quantidade máxima por pilha", "type": "number", "default": "1"}, {"name": "Pode ser pego", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Pode ser equipado", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Pode ser lançado", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Pode ser destruído", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"section": "Reações / Elementos"}, {"name": "Queima", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Congela", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Derrete", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Explode", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Explosão", "type": "number", "default": "0"}, {"name": "Inflamável", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Temperatura", "type": "number", "default": "20"}, {"name": "Condutividade elétrica", "type": "number", "default": "0"}, {"name": "Radioativo", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"section": "Luz / Partículas / Som"}, {"name": "Brilha", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Cor da luz", "type": "color", "default": "#ffffff"}, {"name": "Intensidade da luz", "type": "number", "default": "0"}, {"name": "Emite partículas", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Tipo de partículas", "type": "text", "default": ""}, {"name": "Emite fumaça", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Produz sombra", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Textura", "type": "text", "default": "Pixel"}, {"name": "Som ao aparecer", "type": "text", "default": ""}, {"name": "Som ao cair", "type": "text", "default": ""}, {"name": "Som ao quebrar", "type": "text", "default": ""}, {"name": "Som ao andar sobre", "type": "text", "default": ""}, {"name": "Volume", "type": "number", "default": "1"}, {"section": "Inventário / Craft / Consumo"}, {"name": "Valor", "type": "number", "default": "0"}, {"name": "Raridade", "type": "select", "options": ["Comum", "Incomum", "Raro", "Épico", "Lendário", "Mítico"], "default": "Comum"}, {"name": "Pode ser fabricado", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Ingredientes", "type": "textarea", "default": ""}, {"name": "Tempo de fabricação", "type": "text", "default": ""}];
+const CREATURE_FIELDS = [{"section": "Tipo de criação"}, {"name": "Tipo de criação", "type": "select", "options": ["Objeto", "Criatura"], "default": "Criatura"}, {"section": "Identidade"}, {"name": "Nome", "type": "text", "default": ""}, {"name": "Descrição", "type": "textarea", "default": ""}, {"name": "Categoria", "type": "select", "options": ["Animal", "Monstro", "Planta viva", "Robô", "Ser mágico", "Humanoide", "Inseto", "Aquático", "Outro"], "default": "Animal"}, {"name": "Tamanho", "type": "text", "default": "16 x 16", "hint": "Altura x largura"}, {"name": "Peso", "type": "number", "default": "5"}, {"name": "Massa", "type": "number", "default": "5"}, {"name": "Material do corpo", "type": "select", "options": ["Carne", "Pedra", "Metal", "Cristal", "Madeira", "Energia", "Gelo", "Outro"], "default": "Carne"}, {"name": "Cor", "type": "color", "default": "#ffffff"}, {"name": "Textura", "type": "text", "default": "Pixel"}, {"name": "Fundo do desenho", "type": "select", "options": ["Transparente", "Com cor"], "default": "Transparente"}, {"name": "Cor do fundo", "type": "color", "default": "#000000"}, {"name": "Transparência", "type": "range", "default": "0", "min": "0", "max": "100"}, {"section": "Corpo / Movimento"}, {"name": "Quantidade de membros", "type": "number", "default": "4"}, {"name": "Tipo de locomoção", "type": "select", "options": ["Andar", "Correr", "Voar", "Nadar", "Rastejar", "Flutuar", "Parado"], "default": "Andar"}, {"name": "Velocidade", "type": "number", "default": "40"}, {"name": "Velocidade máxima", "type": "number", "default": "40"}, {"name": "Aceleração", "type": "number", "default": "8"}, {"name": "Força", "type": "number", "default": "5"}, {"name": "Agilidade", "type": "number", "default": "5"}, {"name": "Equilíbrio", "type": "number", "default": "5"}, {"name": "Pulo", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Altura do pulo", "type": "number", "default": "0"}, {"name": "Voo", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Pode voar", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Velocidade de voo", "type": "number", "default": "0"}, {"name": "Natação", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Gravidade afetada", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Afetado pela gravidade", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Gravidade do objeto", "type": "number", "default": "9.8"}, {"name": "Atrito", "type": "number", "default": "0.4"}, {"name": "Elasticidade", "type": "number", "default": "0"}, {"name": "Colisão", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Produz sombra", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"section": "Vida / Necessidades"}, {"name": "Vida", "type": "number", "default": "30"}, {"name": "Regeneração", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Energia", "type": "number", "default": "20"}, {"name": "Stamina", "type": "number", "default": "20"}, {"name": "Fome", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Sede", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Sono", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Idade máxima", "type": "number", "default": "100"}, {"name": "Crescimento", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Tempo para crescer", "type": "text", "default": ""}, {"name": "Pode morrer", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Reprodução", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Forma de reprodução", "type": "text", "default": ""}, {"section": "Mente / Sentimentos"}, {"name": "Inteligência", "type": "select", "options": ["Instinto", "Básica", "Inteligente", "Avançada"], "default": "Instinto"}, {"name": "Memória", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Aprende", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Personalidade", "type": "select", "options": ["Curioso", "Medroso", "Agressivo", "Calmo", "Protetor", "Ganancioso", "Explorador"], "default": "Curioso"}, {"name": "Comportamento", "type": "textarea", "default": "Anda pelo mundo e reage ao redor."}, {"name": "Objetivo principal", "type": "text", "default": "Sobreviver"}, {"name": "Medo de", "type": "text", "default": ""}, {"name": "Gosta de", "type": "text", "default": ""}, {"name": "Odeia", "type": "text", "default": ""}, {"name": "Sentimentos", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Medo", "type": "number", "default": "0"}, {"name": "Coragem", "type": "number", "default": "5"}, {"name": "Agressividade", "type": "number", "default": "2"}, {"name": "Sociabilidade", "type": "number", "default": "3"}, {"name": "Curiosidade", "type": "number", "default": "5"}, {"name": "Humor inicial", "type": "select", "options": ["Calmo", "Curioso", "Com medo", "Agressivo", "Feliz", "Triste"], "default": "Calmo"}, {"section": "Dieta / Combate"}, {"name": "Dieta", "type": "select", "options": ["Herbívoro", "Carnívoro", "Onívoro", "Mineral", "Energia", "Nenhuma"], "default": "Onívoro"}, {"name": "Alimento favorito", "type": "text", "default": ""}, {"name": "Predador", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Presa", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Ataque", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Pode atacar", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Tipo de ataque", "type": "text", "default": "Mordida"}, {"name": "Dano", "type": "number", "default": "5"}, {"name": "Defesa", "type": "number", "default": "0"}, {"name": "Armadura", "type": "number", "default": "0"}, {"name": "Camuflagem", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Veneno", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Habilidade especial", "type": "textarea", "default": ""}, {"section": "Percepção / IA"}, {"name": "Visão", "type": "select", "options": ["Normal", "Noturna", "Térmica", "Mágica", "Baixa"], "default": "Normal"}, {"name": "Audição", "type": "number", "default": "5"}, {"name": "Detecção", "type": "number", "default": "5"}, {"name": "Campo de visão", "type": "number", "default": "180"}, {"name": "Distância para fugir", "type": "number", "default": "90"}, {"name": "Distância para atacar", "type": "number", "default": "55"}, {"name": "IA", "type": "select", "options": ["Pacífica", "Neutra", "Hostil"], "default": "Neutra"}, {"name": "Rotina", "type": "select", "options": ["Dia", "Noite", "Dia/Noite", "Aleatória"], "default": "Dia/Noite"}, {"name": "Habitat", "type": "text", "default": "Chão"}, {"name": "Bioma favorito", "type": "text", "default": "Natural"}, {"name": "Temperatura ideal", "type": "number", "default": "20"}, {"section": "Inteligência avançada / Construção"}, {"name": "Pode construir", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Tipo de construção", "type": "select", "options": ["Cabana", "Casa", "Ninho", "Torre", "Abrigo", "Ruína"], "default": "Cabana"}, {"name": "Construção usa criação salva", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Construções que pode criar", "type": "textarea", "default": "Cabana", "hint": "Nomes de objetos/estruturas salvos, separados por vírgula. Ex: Cabana, Torre"}, {"name": "Quantidade máxima de construções", "type": "number", "default": "8", "hint": "0 = sem limite"}, {"name": "Constrói em grupo", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Usa ferramentas", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Cria aldeia", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Comunicação", "type": "select", "options": ["Nenhuma", "Sons", "Símbolos", "Linguagem simples", "Linguagem avançada"], "default": "Sons"}, {"name": "Ajuda aliados", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Protege território", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"section": "Efeitos desenhados"}, {"name": "Efeito ao atacar", "type": "select", "options": ["Não", "Sim"], "default": "Sim"}, {"name": "Efeito ao morrer", "type": "select", "options": ["Não", "Sim"], "default": "Sim"}, {"name": "Tamanho do efeito", "type": "number", "default": "4", "hint": "Escala visual do efeito"}, {"name": "Efeito acompanha alvo", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"section": "Mundo / Spawn"}, {"name": "Pode evoluir", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Evolução", "type": "textarea", "default": ""}, {"name": "Dropa itens", "type": "textarea", "default": "Lista"}, {"name": "Chance de aparecer", "type": "range", "default": "50", "min": "0", "max": "100"}, {"name": "Raridade", "type": "select", "options": ["Comum", "Incomum", "Raro", "Épico", "Lendário", "Mítico"], "default": "Comum"}, {"name": "Eventos", "type": "textarea", "default": ""}, {"name": "Regras especiais", "type": "textarea", "default": ""}, {"name": "Brilha", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Cor da luz", "type": "color", "default": "#ffffff"}, {"name": "Intensidade da luz", "type": "number", "default": "0"}];
+const BIOME_FIELDS = [{"section": "Identidade"}, {"name": "Nome", "type": "text", "default": ""}, {"name": "Descrição", "type": "textarea", "default": ""}, {"name": "Tipo", "type": "select", "options": ["Floresta", "Deserto", "Gelo", "Oceano", "Alienígena", "Natural", "Outro"], "default": "Floresta"}, {"name": "Tamanho", "type": "select", "options": ["Pequeno", "Médio", "Grande", "Infinito"], "default": "Médio"}, {"name": "Clima", "type": "select", "options": ["Seco", "Chuvoso", "Tempestuoso", "Neutro", "Frio", "Quente"], "default": "Neutro"}, {"name": "Temperatura", "type": "number", "default": "20"}, {"name": "Umidade", "type": "range", "default": "50", "min": "0", "max": "100"}, {"name": "Luz", "type": "select", "options": ["Alta", "Média", "Baixa"], "default": "Média"}, {"section": "Mapa / Terreno"}, {"name": "Fundo do mapa", "type": "select", "options": ["Transparente", "Com cor"], "default": "Com cor"}, {"name": "Cor do céu", "type": "color", "default": "#000000"}, {"name": "Cor do chão", "type": "color", "default": "#ffffff"}, {"name": "Textura do terreno", "type": "text", "default": "Linha detalhada"}, {"name": "Material principal", "type": "select", "options": ["Terra", "Pedra", "Areia", "Gelo", "Metal", "Orgânico", "Outro"], "default": "Terra"}, {"name": "Altura do terreno", "type": "select", "options": ["Plano", "Montanhas", "Abismos", "Ondulado"], "default": "Plano"}, {"name": "Gravidade", "type": "select", "options": ["Normal", "Baixa", "Alta"], "default": "Normal"}, {"name": "Atmosfera", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Ar respirável", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Pressão", "type": "number", "default": "1"}, {"section": "Clima / Eventos"}, {"name": "Vento", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Velocidade do vento", "type": "number", "default": "0"}, {"name": "Chuva", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Neve", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Tempestades", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Raios", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Eventos naturais", "type": "textarea", "default": "Lista"}, {"section": "Vida / Recursos"}, {"name": "Flora", "type": "textarea", "default": "Plantas que aparecem"}, {"name": "Fauna", "type": "textarea", "default": "Criaturas que aparecem"}, {"name": "Quantidade de vida", "type": "select", "options": ["Baixa", "Média", "Alta"], "default": "Média"}, {"name": "Criaturas hostis", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Recursos encontrados", "type": "textarea", "default": "Minerais, Plantas, Itens..."}, {"name": "Raridade dos recursos", "type": "select", "options": ["Comum", "Incomum", "Raro", "Lendário"], "default": "Comum"}, {"name": "Água", "type": "select", "options": ["Nenhuma", "Pouca", "Muita"], "default": "Nenhuma"}, {"name": "Rios", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Lagos", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Oceanos", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"section": "Perigos / Energia / Estruturas"}, {"name": "Perigos", "type": "textarea", "default": "Vulcões, Veneno, Areia movediça..."}, {"name": "Vulcões", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Cristais", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Energia mágica", "type": "range", "default": "0", "min": "0", "max": "100"}, {"name": "Tecnologia presente", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Estruturas naturais", "type": "textarea", "default": "Cavernas, Árvores gigantes..."}, {"name": "Estruturas geradas", "type": "textarea", "default": "Casas, Ruínas..."}, {"name": "Chance de aparecer", "type": "range", "default": "100", "min": "0", "max": "100"}, {"name": "Condições para aparecer", "type": "textarea", "default": "Ex: precisa ter água, altitude alta, temperatura baixa..."}, {"name": "Raridade", "type": "select", "options": ["Comum", "Raro", "Lendário"], "default": "Comum"}, {"name": "Pode ser criado manualmente", "type": "select", "options": ["Sim", "Não"], "default": "Sim"}, {"name": "Pode desaparecer", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Pode mudar com o tempo", "type": "select", "options": ["Não", "Sim"], "default": "Não"}, {"name": "Evolução do bioma", "type": "textarea", "default": "Como ele muda"}, {"name": "Regras especiais", "type": "textarea", "default": "Eventos personalizados"}];
+
+const storeKey = "RealityForgePrototypeV2";
+const state = {
+  worldSize:2400,
+  worldHeight:1200,
+  cameraX:0,
+  cameraY:0,
+  booted:false,
+  objects:{},
+  biomes:{},
+  variables:{},
+  worlds:{},
+  selectedWorld:null,
+  editingWorldId:null,
+  pendingWorldCover:"",
+  createMode:"object",
+  editingCreation:null,
+  animations:{},
+  effects:{},
+  previewTimer:null,
+  entityDrag:null,
+  loadingWorldState:false,
+  lastWorldSave:0,
+  constructions:[],
+  entities:[],
+  currentBiome:"Natural",
+  editors:{}
+};
+
+state.biomes.Natural = {
+  type:"biome",
+  data:{
+    Nome:"Natural",
+    Descrição:"Bioma padrão do vazio.",
+    Tipo:"Natural",
+    Tamanho:"Médio",
+    Clima:"Neutro",
+    Temperatura:"20",
+    Umidade:"50",
+    Luz:"Média",
+    "Cor do céu":"#000000",
+    "Cor do chão":"#ffffff",
+    "Textura do terreno":"Linha detalhada",
+    "Material principal":"Vazio",
+    Gravidade:"Normal"
+  },
+  drawing:null
+};
+
+const $ = id => document.getElementById(id);
+const safe = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]/g,"_");
+const yes = v => String(v || "").toLowerCase() === "sim";
+const num = (v,d=0) => {
+  const n = Number(String(v ?? "").replace(",","."));
+  return Number.isFinite(n) ? n : d;
+};
+const clamp = (n,min,max)=>Math.max(min,Math.min(max,n));
+
+function escapeHtml(s){
+  return String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+}
+function log(text){
+  const t = $("terminal");
+  t.textContent += (t.textContent ? "\n" : "") + text;
+  t.scrollTop = t.scrollHeight;
+}
+function setWorldSize(size){
+  state.worldSize = clamp(Number(size)||2400,500,50000);
+  $("world").style.width = state.worldSize + "px";
+  resizeWorldHeight();
+  updateCamera(0, 0);
+}
+function resizeWorldHeight(){
+  const vp = $("viewport");
+  state.worldHeight = Math.max(900, vp.clientHeight + 650);
+  $("world").style.height = state.worldHeight + "px";
+}
+function getChosenWorldSize(){
+  return 2400;
+}
+
+function ensureDefaultWorld(){
+  if(!state.worlds || typeof state.worlds !== "object") state.worlds = {};
+  const keys = Object.keys(state.worlds);
+  if(keys.length) return;
+  const now = Date.now();
+  state.worlds["Mundo Natural"] = {
+    id:"Mundo Natural",
+    name:"Mundo Natural",
+    description:"Um mundo vazio inicial com chão fino e bioma Natural.",
+    sizePixels:getChosenWorldSize ? getChosenWorldSize() : 2400,
+    biomes:["Natural"],
+    cover:"",
+    voidMode:"Vazio preto",
+    gravity:"9.8",
+    persistent:"Sim",
+    savedState:null,
+    rules:"",
+    createdAt:now,
+    modifiedAt:now
+  };
+  saveStorage();
+}
+function openWorldSelect(){
+  $("menu").classList.add("menuOut");
+  setTimeout(()=>{
+    $("menu").style.display = "none";
+    $("worldSelect").style.display = "block";
+    try{ loadStorage(); }catch(err){ console.warn("Falha ao carregar armazenamento:", err); }
+    ensureDefaultWorld();
+    renderWorlds();
+  }, 500);
+}
+function backToMainMenu(){
+  $("worldSelect").style.display = "none";
+  $("menu").style.display = "flex";
+  setTimeout(()=>$("menu").classList.remove("menuOut"), 10);
+}
+function toggleNewWorldCustom(){
+  $("newWorldCustomLabel").style.display = $("newWorldSizePreset").value === "custom" ? "grid" : "none";
+}
+function getNewWorldSize(){
+  const preset = $("newWorldSizePreset").value;
+  if(preset === "custom") return Number($("newWorldCustomSize").value) || 2400;
+  return Number(preset);
+}
+function showWorldCreator(){
+  state.editingWorldId = null;
+  resetWorldForm();
+  $("worldCreator").style.display = "block";
+  renderWorldBiomeChoices();
+  $("worldName").focus();
+}
+function hideWorldCreator(){
+  $("worldCreator").style.display = "none";
+  state.editingWorldId = null;
+}
+function resetWorldForm(){
+  if(!$("worldName")) return;
+  $("worldName").value = "";
+  $("worldDesc").value = "";
+  $("newWorldSizePreset").value = "2400";
+  $("newWorldCustomSize").value = "2400";
+  toggleNewWorldCustom();
+  $("worldVoidMode").value = "Vazio preto";
+  $("worldGravity").value = "9.8";
+  if($("worldPersistent")) $("worldPersistent").value = "Sim";
+  $("worldRules").value = "";
+  state.pendingWorldCover = "";
+  $("worldCoverInput").value = "";
+  $("worldCoverPreview").style.display = "none";
+}
+function editWorld(worldId){
+  const world = state.worlds[worldId];
+  if(!world) return;
+  state.editingWorldId = worldId;
+  $("worldCreator").style.display = "block";
+  renderWorldBiomeChoices();
+  $("worldName").value = world.name || worldId;
+  $("worldDesc").value = world.description || "";
+  setWorldSizePresetForEditor(world.sizePixels || 2400);
+  $("worldVoidMode").value = world.voidMode || "Vazio preto";
+  $("worldGravity").value = world.gravity || "9.8";
+  if($("worldPersistent")) $("worldPersistent").value = world.persistent || "Sim";
+  $("worldRules").value = world.rules || "";
+  state.pendingWorldCover = world.cover || "";
+  if(world.cover){
+    $("worldCoverPreview").src = world.cover;
+    $("worldCoverPreview").style.display = "block";
+  }else{
+    $("worldCoverPreview").style.display = "none";
+  }
+  const chosen = new Set(world.biomes || ["Natural"]);
+  document.querySelectorAll("#worldBiomeChoices input").forEach(input=>{ input.checked = chosen.has(input.value); });
+  $("worldName").focus();
+}
+function setWorldSizePresetForEditor(size){
+  const presets = ["1200","2400","4200","9000"];
+  if(presets.includes(String(size))){
+    $("newWorldSizePreset").value = String(size);
+  }else{
+    $("newWorldSizePreset").value = "custom";
+    $("newWorldCustomSize").value = size;
+  }
+  toggleNewWorldCustom();
+}
+function saveWorld(){
+  const name = ($("worldName").value || "").trim();
+  if(!name){ alert("Dê um nome para o mundo."); return; }
+  const selectedBiomes = [...document.querySelectorAll("#worldBiomeChoices input:checked")].map(i=>i.value);
+  const oldId = state.editingWorldId;
+  const oldWorld = oldId ? state.worlds[oldId] : null;
+  const world = {
+    id:name,
+    name,
+    description:$("worldDesc").value || "",
+    sizePixels:getNewWorldSize(),
+    biomes:selectedBiomes.length ? selectedBiomes : ["Natural"],
+    cover:state.pendingWorldCover || (oldWorld ? oldWorld.cover || "" : ""),
+    voidMode:$("worldVoidMode").value,
+    gravity:$("worldGravity").value || "9.8",
+    persistent:$("worldPersistent") ? $("worldPersistent").value : "Sim",
+    savedState: oldWorld && oldWorld.savedState ? oldWorld.savedState : null,
+    rules:$("worldRules").value || "",
+    createdAt:oldWorld && oldWorld.createdAt ? oldWorld.createdAt : Date.now(),
+    modifiedAt:Date.now()
+  };
+  if(oldId && oldId !== name) delete state.worlds[oldId];
+  state.worlds[name] = world;
+  if(state.selectedWorld && (state.selectedWorld.id === oldId || state.selectedWorld.id === name)) state.selectedWorld = world;
+  state.pendingWorldCover = "";
+  $("worldCoverInput").value = "";
+  $("worldCoverPreview").style.display = "none";
+  $("worldName").value = "";
+  $("worldDesc").value = "";
+  $("worldRules").value = "";
+  state.editingWorldId = null;
+  saveStorage();
+  hideWorldCreator();
+  renderWorlds();
+}
+function renderWorlds(){
+  ensureDefaultWorld();
+  const grid = $("worldGrid");
+  const worlds = Object.values(state.worlds).sort((a,b)=>(b.modifiedAt||b.createdAt||0)-(a.modifiedAt||a.createdAt||0));
+  grid.innerHTML = `
+    <div class="plusWorldCard" onclick="showWorldCreator()">
+      <div class="plusIcon">+</div>
+      <b>Criar outro mundo</b>
+      <span class="mini">Define tamanho, biomas, capa, regras e persistência.</span>
+    </div>
+  `;
+  for(const world of worlds){
+    const card = document.createElement("div");
+    card.className = "worldCard";
+    const cover = document.createElement("div");
+    cover.className = "worldCover";
+    if(world.cover){
+      const img = document.createElement("img");
+      img.src = world.cover;
+      img.alt = "Capa de " + world.name;
+      cover.appendChild(img);
+    }else{
+      const fb = document.createElement("div");
+      fb.className = "worldCoverFallback";
+      fb.textContent = "◇";
+      cover.appendChild(fb);
+    }
+    const info = document.createElement("div");
+    info.className = "worldInfo";
+    info.innerHTML = `
+      <b>${escapeHtml(world.name)}</b>
+      <span class="mini">${escapeHtml(world.description || "Sem descrição.")}</span>
+      <span class="mini">Tamanho: ${escapeHtml(world.sizePixels)} px</span>
+      <span class="mini">Biomas: ${escapeHtml((world.biomes || ["Natural"]).join(", "))}</span>
+      <span class="mini">Persistência: ${escapeHtml(world.persistent || "Sim")}</span>
+    `;
+    const actions = document.createElement("div");
+    actions.className = "worldActions";
+    const enter = document.createElement("button");
+    enter.className = "primary";
+    enter.textContent = "Entrar";
+    enter.onclick = () => enterWorld(world.id);
+    const edit = document.createElement("button");
+    edit.className = "secondary";
+    edit.textContent = "Modificar";
+    edit.onclick = () => editWorld(world.id);
+    const del = document.createElement("button");
+    del.className = "danger";
+    del.textContent = "Apagar";
+    del.onclick = () => {
+      if(Object.keys(state.worlds).length <= 1){ alert("Você precisa ter pelo menos um mundo."); return; }
+      delete state.worlds[world.id];
+      saveStorage();
+      renderWorlds();
+    };
+    actions.append(enter, edit, del);
+    info.appendChild(actions);
+    card.append(cover, info);
+    grid.appendChild(card);
+  }
+}
+function enterWorld(worldId){
+  const world = state.worlds[worldId];
+  if(!world) return;
+  state.selectedWorld = world;
+  setWorldSize(world.sizePixels || 2400);
+  state.variables.mundoAtual = world.name;
+  state.variables.gravidadeGlobal = world.gravity || "9.8";
+  $("worldSelect").style.display = "none";
+  startGame(world);
+}
+
+
+if($("worldPreset")){
+  $("worldPreset").addEventListener("change",()=>{
+    $("customWorldLabel").style.display = $("worldPreset").value === "custom" ? "grid" : "none";
+  });
+}
+$("play").addEventListener("click", openWorldSelect);
+$("star").addEventListener("click",()=>{
+  $("starMenu").style.display = $("starMenu").style.display === "block" ? "none" : "block";
+});
+$("run").addEventListener("click", runCommand);
+$("cmd").addEventListener("keydown", e => { if(e.key === "Enter") runCommand(); });
+
+function startGame(world){
+  $("game").style.display = "block";
+  clearWorldContents();
+  const biomes = world && world.biomes && world.biomes.length ? world.biomes : ["Natural"];
+  const firstBiome = biomes[0] || "Natural";
+  if(state.biomes[firstBiome]) applyBiome(firstBiome, state.biomes[firstBiome]);
+  if(world && world.voidMode === "Noite com pixels"){
+    $("voidStars").style.opacity = ".32";
+  }else{
+    $("voidStars").style.opacity = ".18";
+  }
+  loadWorldState(world);
+  bootConsole();
+}
+
+function bootConsole(){
+  const cmd = $("cmd");
+  const run = $("run");
+  cmd.disabled = true;
+  run.disabled = true;
+  $("terminal").textContent = "";
+  const lines = [
+    "[Reality Forge Console] power signal detected...",
+    "loading void renderer...",
+    "world selected: " + (state.selectedWorld ? state.selectedWorld.name : "Mundo Natural"),
+    "world size selected: " + state.worldSize + " px",
+    "world persistence: " + (state.selectedWorld ? (state.selectedWorld.persistent || "Sim") : "Sim"),
+    "drawing thin ground line...",
+    "pixel forge module: online",
+    "definition engine: online",
+    "console ready. digite help"
+  ];
+  let i = 0;
+  function next(){
+    if(i >= lines.length){
+      state.booted = true;
+      cmd.disabled = false;
+      run.disabled = false;
+      cmd.placeholder = "Digite um comando... ex: help / .create Pedra";
+      cmd.focus();
+      return;
+    }
+    typeLine(lines[i++], next);
+  }
+  next();
+}
+function typeLine(line, done){
+  let p = 0;
+  const tick = () => {
+    $("terminal").textContent += line[p++] || "";
+    $("terminal").scrollTop = $("terminal").scrollHeight;
+    if(p <= line.length) setTimeout(tick, 12);
+    else { $("terminal").textContent += "\n"; setTimeout(done, 170); }
+  };
+  tick();
+}
+
+function runCommand(){
+  const raw = $("cmd").value.trim();
+  if(!raw) return;
+  $("cmd").value = "";
+  log("> " + raw);
+  const parts = raw.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+
+  if(cmd === "help"){
+    log(`COMANDOS:
+.create <nome>       Spawna um objeto salvo ou aplica um bioma salvo.
+.delete <nome>       Remove o último objeto com esse nome.
+.variable            Mostra variáveis.
+.variable <n> <v>    Cria/altera variável.
+.world <pixels>      Muda o tamanho do mundo.
+.clear               Limpa o console.
+
+MENU:
+Clique na estrela ★ para abrir Create e Variable.
+
+DICA:
+Objeto nasce com o desenho feito no editor e guarda todas as definições.
+Se escolher Criatura na forja, a ficha muda para mente, IA, sentimentos, combate, construção, animações e efeitos por keyframes.
+Criaturas inteligentes podem construir várias coisas; se existir uma estrutura/objeto salvo com o nome escolhido, elas constroem essa criação do jogador.
+Em Salvos e na tela de Mundos, use Modificar para editar algo já criado. Mundos com Persistência Sim guardam o estado ao reentrar.`);
+    return;
+  }
+  if(cmd === ".clear"){
+    $("terminal").textContent = "";
+    log("Console limpo.");
+    return;
+  }
+  if(cmd === ".world"){
+    const size = Number(parts[1]);
+    if(!size){ log("Use: .world 4200"); return; }
+    setWorldSize(size);
+    log("Tamanho do mundo alterado para " + state.worldSize + " px.");
+    return;
+  }
+  if(cmd === ".variable"){
+    if(parts.length === 1){ printVariables(); return; }
+    const name = parts[1];
+    const value = parts.slice(2).join(" ") || "true";
+    state.variables[name] = value;
+    saveStorage();
+    renderVariables();
+    log("Variável salva: " + name + " = " + value);
+    return;
+  }
+  if(cmd === ".create"){
+    const name = raw.slice(".create".length).trim();
+    if(!name){ log("Use: .create <nome salvo>"); return; }
+    createByName(name);
+    return;
+  }
+  if(cmd === ".delete"){
+    const name = raw.slice(".delete".length).trim();
+    if(!name){ log("Use: .delete <nome>"); return; }
+    deleteEntity(name);
+    return;
+  }
+  log("Comando não reconhecido. Digite help.");
+}
+
+/* Camera */
+const viewport = $("viewport");
+let dragging = false, lastX = 0, lastY = 0, dragStartedOnUI = false;
+viewport.addEventListener("pointerdown", e=>{
+  if(e.target.closest(".entity")) return;
+  dragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  viewport.classList.add("dragging");
+  viewport.setPointerCapture(e.pointerId);
+});
+viewport.addEventListener("pointermove", e=>{
+  if(!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  updateCamera(state.cameraX - dx, state.cameraY + dy);
+});
+viewport.addEventListener("pointerup", e=>{
+  dragging = false;
+  viewport.classList.remove("dragging");
+  try{viewport.releasePointerCapture(e.pointerId)}catch(_){}
+});
+function updateCamera(x = state.cameraX, y = state.cameraY){
+  resizeWorldHeight();
+  const maxX = Math.max(0, state.worldSize - viewport.clientWidth);
+  const maxY = Math.max(0, state.worldHeight - viewport.clientHeight);
+  state.cameraX = clamp(x, 0, maxX);
+  state.cameraY = clamp(y, 0, maxY);
+  $("world").style.transform = `translate(${-state.cameraX}px, ${state.cameraY}px)`;
+}
+
+function pointerToWorld(e){
+  const rect = viewport.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left + state.cameraX,
+    y: (rect.bottom + state.cameraY) - e.clientY - 20
+  };
+}
+function startEntityDrag(e, entity){
+  e.preventDefault();
+  e.stopPropagation();
+  const p = pointerToWorld(e);
+  state.entityDrag = {
+    entity,
+    offsetX:p.x - entity.x,
+    offsetY:p.y - entity.y
+  };
+  entity.isDragging = true;
+  entity.vx = 0;
+  entity.vy = 0;
+  entity.el.classList.add("dragging");
+  try{ entity.el.setPointerCapture(e.pointerId); }catch(_){}
+  if(entity.moodEl) entity.moodEl.textContent = "Sendo movido";
+}
+function moveDraggedEntity(e){
+  if(!state.entityDrag) return;
+  const drag = state.entityDrag;
+  const ent = drag.entity;
+  const p = pointerToWorld(e);
+  ent.x = clamp(p.x - drag.offsetX, 0, Math.max(0, state.worldSize - ent.w));
+  ent.y = clamp(p.y - drag.offsetY, 0, Math.max(0, state.worldHeight - ent.h - 40));
+  ent.vx = 0;
+  ent.vy = 0;
+  applyEntityTransform(ent);
+}
+function stopEntityDrag(e){
+  if(!state.entityDrag) return;
+  const ent = state.entityDrag.entity;
+  const fly = canEntityFly(ent);
+  // Se não voa e foi solta no ar, agora ela cai naturalmente pela física.
+  ent.isDragging = false;
+  ent.el.classList.remove("dragging");
+  try{ ent.el.releasePointerCapture(e.pointerId); }catch(_){}
+  if(ent.moodEl) ent.moodEl.textContent = ent.mood || "Calmo";
+  applyEntityTransform(ent);
+  state.entityDrag = null;
+  saveCurrentWorldState(false);
+}
+document.addEventListener("pointermove", moveDraggedEntity);
+document.addEventListener("pointerup", stopEntityDrag);
+function canEntityFly(e){
+  const d = e.def || {};
+  const locomotion = String(d["Tipo de locomoção"] || "");
+  return yes(d["Pode voar"]) || yes(d["Voo"]) || locomotion.includes("Voar") || locomotion.includes("Flutuar");
+}
+
+
+/* Modal/Form */
+function openCreate(){
+  $("starMenu").style.display = "none";
+  $("createModal").style.display = "block";
+  initCreate();
+}
+function openVariable(){
+  $("starMenu").style.display = "none";
+  $("variableModal").style.display = "block";
+  renderVariables();
+}
+function closeModal(id){ $(id).style.display = "none"; }
+
+let createReady = false;
+function initCreate(){
+  if(createReady) return;
+  renderCreationForm();
+  renderForm("biomeForm", BIOME_FIELDS, "bio");
+  makePixelEditor("objectPixelEditor","obj",16,16);
+  makePixelEditor("biomePixelEditor","bio",32,12);
+  loadStorage();
+  createReady = true;
+  renderAnimationFrames();
+  renderEffectFrames();
+}
+function renderCreationForm(){
+  const fields = state.createMode === "creature" ? CREATURE_FIELDS : OBJECT_FIELDS;
+  renderForm("objectForm", fields, "obj");
+  const typeField = $("obj_" + safe("Tipo de criação"));
+  if(typeField){
+    typeField.onchange = () => {
+      if(typeField.value === "Criatura") switchForgeType("creature");
+      else switchForgeType("object");
+    };
+  }
+  const title = document.querySelector("#objectTab .panel:nth-child(2) .panelTitle");
+  if(title) title.textContent = state.createMode === "creature" ? "Ficha da criatura" : "Definições do objeto";
+}
+function switchForgeType(mode){
+  state.createMode = mode;
+  renderCreationForm();
+  log(mode === "creature" ? "Forja alterada para CRIATURA: ficha de mente, IA e animação ativada." : "Forja alterada para OBJETO.");
+}
+function setCreateTab(tab){
+  ["object","biome","saved"].forEach(t=>{
+    $(t+"Tab").classList.toggle("active", t===tab);
+  });
+  $("tabObjBtn").classList.toggle("active", tab==="object");
+  $("tabBioBtn").classList.toggle("active", tab==="biome");
+  $("tabSavedBtn").classList.toggle("active", tab==="saved");
+  if(tab === "saved") renderSaved();
+}
+function renderForm(id, fields, prefix){
+  const box = $(id);
+  box.innerHTML = fields.map(f=>{
+    if(f.section) return `<div class="section">${escapeHtml(f.section)}</div>`;
+    const fieldId = prefix + "_" + safe(f.name);
+    const hint = f.hint ? `<span class="hint">${escapeHtml(f.hint)}</span>` : "";
+    if(f.type === "textarea"){
+      return `<label>${escapeHtml(f.name)}:${hint}<textarea id="${fieldId}" data-field="${escapeHtml(f.name)}">${escapeHtml(f.default || "")}</textarea></label>`;
+    }
+    if(f.type === "select"){
+      const opts = (f.options||[]).map(o=>`<option ${o===f.default?"selected":""}>${escapeHtml(o)}</option>`).join("");
+      return `<label>${escapeHtml(f.name)}:${hint}<select id="${fieldId}" data-field="${escapeHtml(f.name)}">${opts}</select></label>`;
+    }
+    if(f.type === "range"){
+      return `<label>${escapeHtml(f.name)}:${hint}<input id="${fieldId}" data-field="${escapeHtml(f.name)}" type="range" min="${f.min||0}" max="${f.max||100}" value="${escapeHtml(f.default || "0")}" oninput="this.nextElementSibling.textContent=this.value"><span class="hint">${escapeHtml(f.default || "0")}</span></label>`;
+    }
+    return `<label>${escapeHtml(f.name)}:${hint}<input id="${fieldId}" data-field="${escapeHtml(f.name)}" type="${f.type||"text"}" value="${escapeHtml(f.default || "")}"></label>`;
+  }).join("");
+}
+function readForm(prefix){
+  const data = {};
+  document.querySelectorAll(`[id^="${prefix}_"][data-field]`).forEach(el=>{
+    data[el.dataset.field] = el.value;
+  });
+  return data;
+}
+function setField(prefix,name,value){
+  const el = $(prefix + "_" + safe(name));
+  if(!el) return;
+  el.value = value;
+  if(el.type === "range" && el.nextElementSibling) el.nextElementSibling.textContent = value;
+}
+
+/* Pixel Editor */
+function makePixelEditor(containerId, prefix, w, h){
+  const box = $(containerId);
+  box.innerHTML = `
+    <div class="pixelToolbar">
+      <label>Largura<input id="${prefix}_pw" type="number" min="1" max="96" value="${w}"></label>
+      <label>Altura<input id="${prefix}_ph" type="number" min="1" max="96" value="${h}"></label>
+      <label>Zoom<input id="${prefix}_zoom" type="number" min="4" max="32" value="18"></label>
+      <label>Cor<input id="${prefix}_color" type="color" value="#ffffff"></label>
+      <label>Pincel<input id="${prefix}_brush" type="number" min="1" max="8" value="1"></label>
+    </div>
+    <div class="toolButtons">
+      <button id="${prefix}_tool_pencil" class="active" onclick="setTool('${prefix}','pencil')">Lápis</button>
+      <button id="${prefix}_tool_eraser" onclick="setTool('${prefix}','eraser')">Borracha</button>
+      <button id="${prefix}_tool_fill" onclick="setTool('${prefix}','fill')">Balde</button>
+      <button id="${prefix}_tool_picker" onclick="setTool('${prefix}','picker')">Conta-gotas</button>
+      <button onclick="resizeEditor('${prefix}')">Aplicar tamanho</button>
+      <button onclick="clearEditor('${prefix}')">Limpar</button>
+      <button onclick="mirrorEditor('${prefix}')">Espelhar</button>
+      <button onclick="randomNoise('${prefix}')">Ruído</button>
+    </div>
+    <div class="mini">Arraste o mouse para desenhar. Clique com botão direito para apagar. Use “Fundo do desenho” nas definições para escolher fundo transparente ou com cor.</div>
+    <div class="canvasBox"><canvas id="${prefix}_canvas" class="pixelCanvas"></canvas></div>
+  `;
+  const editor = {
+    prefix, w, h, zoom:18, tool:"pencil", color:"#ffffff",
+    pixels:Array(w*h).fill(null), drawing:false
+  };
+  state.editors[prefix]=editor;
+  const canvas = $(prefix+"_canvas");
+  canvas.addEventListener("contextmenu", e=>e.preventDefault());
+  canvas.addEventListener("pointerdown", e=>{ editor.drawing=true; canvas.setPointerCapture(e.pointerId); paintCanvas(prefix,e); });
+  canvas.addEventListener("pointermove", e=>{ if(editor.drawing) paintCanvas(prefix,e); });
+  canvas.addEventListener("pointerup", e=>{ editor.drawing=false; try{canvas.releasePointerCapture(e.pointerId)}catch(_){} });
+  renderCanvas(prefix);
+}
+function resizeEditor(prefix){
+  const old = state.editors[prefix];
+  const w = clamp(Number($(prefix+"_pw").value)||16,1,96);
+  const h = clamp(Number($(prefix+"_ph").value)||16,1,96);
+  const next = Array(w*h).fill(null);
+  for(let y=0;y<Math.min(h,old.h);y++){
+    for(let x=0;x<Math.min(w,old.w);x++){
+      next[y*w+x] = old.pixels[y*old.w+x];
+    }
+  }
+  old.w=w; old.h=h; old.pixels=next;
+  renderCanvas(prefix);
+}
+function setTool(prefix,tool){
+  const ed = state.editors[prefix];
+  ed.tool = tool;
+  ["pencil","eraser","fill","picker"].forEach(t=>{
+    const btn = $(prefix+"_tool_"+t);
+    if(btn) btn.classList.toggle("active",t===tool);
+  });
+}
+function clearEditor(prefix){
+  const ed=state.editors[prefix];
+  ed.pixels.fill(null);
+  renderCanvas(prefix);
+}
+function mirrorEditor(prefix){
+  const ed=state.editors[prefix];
+  const next=Array(ed.w*ed.h).fill(null);
+  for(let y=0;y<ed.h;y++){
+    for(let x=0;x<ed.w;x++) next[y*ed.w+x] = ed.pixels[y*ed.w+(ed.w-1-x)];
+  }
+  ed.pixels=next; renderCanvas(prefix);
+}
+function randomNoise(prefix){
+  const ed=state.editors[prefix];
+  const base = $(prefix+"_color").value || "#fff";
+  for(let i=0;i<ed.pixels.length;i++){
+    if(Math.random()<.28) ed.pixels[i] = base;
+  }
+  renderCanvas(prefix);
+}
+function paintCanvas(prefix,e){
+  const ed = state.editors[prefix];
+  ed.zoom = clamp(Number($(prefix+"_zoom").value)||18,4,32);
+  ed.color = $(prefix+"_color").value || "#ffffff";
+  const canvas = $(prefix+"_canvas");
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) / ed.zoom);
+  const y = Math.floor((e.clientY - rect.top) / ed.zoom);
+  if(x<0||y<0||x>=ed.w||y>=ed.h) return;
+  const tool = e.button === 2 ? "eraser" : ed.tool;
+  if(tool === "fill"){ floodFill(prefix,x,y,ed.pixels[y*ed.w+x],ed.color); return; }
+  if(tool === "picker"){
+    const picked = ed.pixels[y*ed.w+x];
+    if(picked){ $(prefix+"_color").value = picked; ed.color = picked; }
+    setTool(prefix,"pencil");
+    return;
+  }
+  const brush = clamp(Number($(prefix+"_brush").value)||1,1,8);
+  for(let by=0;by<brush;by++){
+    for(let bx=0;bx<brush;bx++){
+      const px=x+bx, py=y+by;
+      if(px<ed.w && py<ed.h) ed.pixels[py*ed.w+px] = tool === "eraser" ? null : ed.color;
+    }
+  }
+  renderCanvas(prefix);
+}
+function floodFill(prefix,x,y,target,replacement){
+  const ed=state.editors[prefix];
+  if(target === replacement) return;
+  const stack=[[x,y]];
+  while(stack.length){
+    const [cx,cy]=stack.pop();
+    if(cx<0||cy<0||cx>=ed.w||cy>=ed.h) continue;
+    const idx=cy*ed.w+cx;
+    if(ed.pixels[idx] !== target) continue;
+    ed.pixels[idx] = replacement;
+    stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+  }
+  renderCanvas(prefix);
+}
+function renderCanvas(prefix){
+  const ed = state.editors[prefix];
+  if(!ed) return;
+  ed.zoom = clamp(Number($(prefix+"_zoom")?.value)||ed.zoom||18,4,32);
+  const c = $(prefix+"_canvas");
+  c.width = ed.w * ed.zoom;
+  c.height = ed.h * ed.zoom;
+  c.style.width = c.width + "px";
+  c.style.height = c.height + "px";
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0,0,c.width,c.height);
+
+  for(let y=0;y<ed.h;y++){
+    for(let x=0;x<ed.w;x++){
+      const col = ed.pixels[y*ed.w+x];
+      if(col){
+        ctx.fillStyle = col;
+        ctx.fillRect(x*ed.zoom,y*ed.zoom,ed.zoom,ed.zoom);
+      }
+    }
+  }
+  ctx.strokeStyle="rgba(255,255,255,.15)";
+  ctx.lineWidth=1;
+  for(let x=0;x<=ed.w;x++){ ctx.beginPath(); ctx.moveTo(x*ed.zoom+.5,0); ctx.lineTo(x*ed.zoom+.5,c.height); ctx.stroke(); }
+  for(let y=0;y<=ed.h;y++){ ctx.beginPath(); ctx.moveTo(0,y*ed.zoom+.5); ctx.lineTo(c.width,y*ed.zoom+.5); ctx.stroke(); }
+}
+function getDrawing(prefix){
+  const ed = state.editors[prefix];
+  return {w:ed.w,h:ed.h,pixels:[...ed.pixels]};
+}
+function setDrawing(prefix,drawing){
+  const ed=state.editors[prefix];
+  if(!ed || !drawing) return;
+  ed.w=drawing.w; ed.h=drawing.h; ed.pixels=[...drawing.pixels];
+  $(prefix+"_pw").value=ed.w; $(prefix+"_ph").value=ed.h;
+  renderCanvas(prefix);
+}
+
+
+/* Animation Editor */
+function getAnimationsForSave(){
+  return JSON.parse(JSON.stringify(state.animations || {}));
+}
+function addAnimationFrame(){
+  const action = $("animAction") ? $("animAction").value : "Idle";
+  const ms = clamp(Number($("animFrameMs")?.value)||180,50,2000);
+  if(!state.animations[action]) state.animations[action] = [];
+  state.animations[action].push({duration:ms,drawing:getDrawing("obj")});
+  renderAnimationFrames();
+  log("Keyframe adicionado na ação: " + action);
+}
+function deleteLastAnimationFrame(){
+  const action = $("animAction") ? $("animAction").value : "Idle";
+  if(state.animations[action] && state.animations[action].length){
+    state.animations[action].pop();
+    renderAnimationFrames();
+    log("Último keyframe apagado de: " + action);
+  }
+}
+function clearAnimationAction(){
+  const action = $("animAction") ? $("animAction").value : "Idle";
+  state.animations[action] = [];
+  renderAnimationFrames();
+  log("Animação limpa: " + action);
+}
+function renderAnimationFrames(){
+  const box = $("animFrames");
+  if(!box) return;
+  const action = $("animAction") ? $("animAction").value : "Idle";
+  const frames = (state.animations && state.animations[action]) || [];
+  if(!frames.length){
+    box.innerHTML = `<div class="mini">Nenhum keyframe nessa ação.</div>`;
+    return;
+  }
+  box.innerHTML = "";
+  frames.forEach((frame,i)=>{
+    const card = document.createElement("div");
+    card.className = "frameCard";
+    const c = document.createElement("canvas");
+    drawPreview(c, frame.drawing, {"Fundo do desenho":"Transparente"});
+    const label = document.createElement("span");
+    label.textContent = "#" + (i+1) + " • " + frame.duration + "ms";
+    card.append(c,label);
+    box.appendChild(card);
+  });
+}
+function playAnimationPreview(){
+  const action = $("animAction") ? $("animAction").value : "Idle";
+  const frames = (state.animations && state.animations[action]) || [];
+  if(!frames.length){ log("Preview: adicione keyframes primeiro."); return; }
+  const ed = state.editors.obj;
+  if(!ed) return;
+  if(state.previewTimer) clearInterval(state.previewTimer);
+  let i = 0;
+  state.previewTimer = setInterval(()=>{
+    const frame = frames[i % frames.length];
+    setDrawing("obj", frame.drawing);
+    i++;
+  }, clamp(Number($("animFrameMs")?.value)||180,50,2000));
+  setTimeout(()=>{ if(state.previewTimer){clearInterval(state.previewTimer); state.previewTimer=null;} }, 3500);
+}
+function setDefaultCreatureAnimations(){
+  if(Object.keys(state.animations || {}).length) return;
+  state.animations = {Idle:[], Andar:[]};
+}
+
+
+/* Effect Editor */
+function getEffectsForSave(){
+  return JSON.parse(JSON.stringify(state.effects || {}));
+}
+function addEffectFrame(){
+  const action = $("effectAction") ? $("effectAction").value : "Ataque";
+  const ms = clamp(Number($("effectFrameMs")?.value)||120,40,2000);
+  if(!state.effects[action]) state.effects[action] = [];
+  state.effects[action].push({duration:ms,drawing:getDrawing("obj")});
+  renderEffectFrames();
+  log("Keyframe de efeito adicionado: " + action);
+}
+function deleteLastEffectFrame(){
+  const action = $("effectAction") ? $("effectAction").value : "Ataque";
+  if(state.effects[action] && state.effects[action].length){
+    state.effects[action].pop();
+    renderEffectFrames();
+    log("Último keyframe de efeito apagado: " + action);
+  }
+}
+function clearEffectAction(){
+  const action = $("effectAction") ? $("effectAction").value : "Ataque";
+  state.effects[action] = [];
+  renderEffectFrames();
+  log("Efeito limpo: " + action);
+}
+function renderEffectFrames(){
+  const box = $("effectFrames");
+  if(!box) return;
+  const action = $("effectAction") ? $("effectAction").value : "Ataque";
+  const frames = (state.effects && state.effects[action]) || [];
+  if(!frames.length){
+    box.innerHTML = `<div class="mini">Nenhum keyframe nesse efeito.</div>`;
+    return;
+  }
+  box.innerHTML = "";
+  frames.forEach((frame,i)=>{
+    const card = document.createElement("div");
+    card.className = "frameCard";
+    const c = document.createElement("canvas");
+    drawPreview(c, frame.drawing, {"Fundo do desenho":"Transparente"});
+    const label = document.createElement("span");
+    label.textContent = "#" + (i+1) + " • " + frame.duration + "ms";
+    card.append(c,label);
+    box.appendChild(card);
+  });
+}
+function playEffectPreview(){
+  const action = $("effectAction") ? $("effectAction").value : "Ataque";
+  const frames = (state.effects && state.effects[action]) || [];
+  if(!frames.length){ log("Preview: adicione keyframes de efeito primeiro."); return; }
+  const x = state.cameraX + Math.min(220, viewport.clientWidth * 0.5);
+  const y = 80;
+  spawnVisualEffect(frames, x, y, 4);
+}
+function spawnVisualEffect(frames, x, y, scale=4){
+  if(!frames || !frames.length) return;
+  const el = document.createElement("div");
+  el.className = "visualEffect";
+  const canvas = document.createElement("canvas");
+  el.appendChild(canvas);
+  $("world").appendChild(el);
+
+  let i = 0;
+  function drawFrame(){
+    if(i >= frames.length){
+      el.remove();
+      return;
+    }
+    const frame = frames[i];
+    const drawing = frame.drawing;
+    canvas.width = drawing.w;
+    canvas.height = drawing.h;
+    canvas.style.width = (drawing.w * scale) + "px";
+    canvas.style.height = (drawing.h * scale) + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0,0,drawing.w,drawing.h);
+    drawing.pixels.forEach((col,idx)=>{
+      if(!col) return;
+      ctx.fillStyle = col;
+      ctx.fillRect(idx % drawing.w, Math.floor(idx / drawing.w), 1, 1);
+    });
+    el.style.left = (x - (drawing.w * scale) / 2) + "px";
+    el.style.bottom = (20 + y) + "px";
+    i++;
+    setTimeout(drawFrame, frame.duration || 120);
+  }
+  drawFrame();
+}
+function playCreatureEffect(entity, action, target){
+  if(!entity || !entity.effects) return;
+  const frames = entity.effects[action];
+  if(!frames || !frames.length) return;
+  const scale = Math.max(1, num(entity.def["Tamanho do efeito"],4));
+  let x = entity.x + entity.w / 2;
+  let y = entity.y + entity.h * 0.45;
+  if(target){
+    x = target.x + target.w / 2;
+    y = target.y + target.h * 0.45;
+  }
+  spawnVisualEffect(frames, x, y, scale);
+}
+
+/* Save/Create */
+function saveObject(){
+  const data = readForm("obj");
+  const name = (data.Nome || "").trim();
+  if(!name){ log("Objeto não salvo: preencha o Nome."); return; }
+  data["Tipo de criação"] = state.createMode === "creature" ? "Criatura" : (data["Tipo de criação"] || "Objeto");
+  if(state.editingCreation && state.editingCreation.kind !== "Bioma" && state.editingCreation.name !== name){
+    delete state.objects[state.editingCreation.name];
+  }
+  state.objects[name] = {type:state.createMode === "creature" ? "creature" : "object", data, drawing:getDrawing("obj"), animations:getAnimationsForSave(), effects:getEffectsForSave(), modifiedAt:Date.now()};
+  const wasEditing = !!state.editingCreation;
+  state.editingCreation = null;
+  saveStorage();
+  renderSaved();
+  log((wasEditing ? "Salvo modificado: " : "Objeto salvo: ") + name + ". Use .create " + name);
+}
+function saveBiome(){
+  const data = readForm("bio");
+  const name = (data.Nome || "").trim();
+  if(!name){ log("Bioma não salvo: preencha o Nome."); return; }
+  if(state.editingCreation && state.editingCreation.kind === "Bioma" && state.editingCreation.name !== name){
+    delete state.biomes[state.editingCreation.name];
+  }
+  state.biomes[name] = {type:"biome", data, drawing:getDrawing("bio"), modifiedAt:Date.now()};
+  state.editingCreation = null;
+  saveStorage();
+  renderSaved();
+  log("Bioma salvo/modificado: " + name + ". Use .create " + name + " para aplicar.");
+}
+function spawnUnsavedObject(){
+  const data = readForm("obj");
+  if(!data.Nome) data.Nome = "Objeto sem nome";
+  data["Tipo de criação"] = state.createMode === "creature" ? "Criatura" : (data["Tipo de criação"] || "Objeto");
+  spawnObject({type:state.createMode === "creature" ? "creature" : "object",data,drawing:getDrawing("obj"),animations:getAnimationsForSave(), effects:getEffectsForSave(),effects:getEffectsForSave()});
+}
+function applyUnsavedBiome(){
+  const data=readForm("bio");
+  if(!data.Nome) data.Nome = "Bioma sem nome";
+  applyBiome(data.Nome,{type:"biome",data,drawing:getDrawing("bio")});
+}
+function findKey(map,name){
+  const lower = name.toLowerCase();
+  return Object.keys(map).find(k=>k.toLowerCase()===lower);
+}
+function createByName(name){
+  const objectKey = findKey(state.objects,name);
+  const biomeKey = findKey(state.biomes,name);
+  if(objectKey){
+    spawnObject(state.objects[objectKey]);
+    log("Spawnado: " + objectKey + " com todas as definições salvas.");
+    return;
+  }
+  if(biomeKey){
+    applyBiome(biomeKey,state.biomes[biomeKey]);
+    log("Bioma aplicado: " + biomeKey);
+    return;
+  }
+  log("Não existe criação salva com o nome '" + name + "'. Abra ★ Create, defina tudo e salve.");
+}
+function spawnObject(def, options = {}){
+  const data = def.data || {};
+  const drawing = def.drawing || fallbackDrawing(data["Cor principal"] || data["Cor"] || "#fff");
+  const scale = 4;
+  const el = document.createElement("div");
+  el.className = "entity";
+  el.dataset.name = data.Nome || "Objeto";
+  el.dataset.definition = JSON.stringify(data);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = drawing.w;
+  canvas.height = drawing.h;
+  canvas.style.width = (drawing.w*scale) + "px";
+  canvas.style.height = (drawing.h*scale) + "px";
+
+  const label = document.createElement("div");
+  label.className = "entityName";
+  label.textContent = data.Nome || "Objeto";
+
+  const isCreature = def.type === "creature" || data["Tipo de criação"] === "Criatura";
+  let mood = null;
+  if(isCreature){
+    mood = document.createElement("div");
+    mood.className = "creatureMood";
+    mood.textContent = data["Humor inicial"] || "Calmo";
+    el.appendChild(mood);
+  }
+
+  if((data["Produz sombra"] || "Sim") === "Sim"){
+    const shadow = document.createElement("div");
+    shadow.className = "entityShadow";
+    el.appendChild(shadow);
+  }
+  el.appendChild(mood || document.createTextNode(""));
+  el.appendChild(label);
+  el.appendChild(canvas);
+
+  const opacity = 1 - clamp(num(data.Transparência,0),0,100)/100;
+  el.style.opacity = opacity;
+  if(yes(data.Brilha)){
+    const light = data["Cor da luz"] || "#fff";
+    const intensity = clamp(num(data["Intensidade da luz"],8),0,50);
+    el.style.filter = `drop-shadow(0 0 ${Math.max(4,intensity)}px ${light})`;
+  }
+  if(!yes(data.Colisão)){
+    el.style.pointerEvents = "none";
+  }
+
+  $("world").appendChild(el);
+  const w = drawing.w*scale, h = drawing.h*scale;
+  const x = options.x !== undefined ? clamp(options.x,0,state.worldSize-w-20) : clamp(state.cameraX + 80 + Math.random() * 260,0,state.worldSize-w-20);
+  const affected = yes(data["Afetado pela gravidade"]) || yes(data["Gravidade afetada"]);
+  const canFly = yes(data["Pode voar"]) || yes(data["Voo"]) || String(data["Tipo de locomoção"]||"").includes("Voar") || String(data["Tipo de locomoção"]||"").includes("Flutuar");
+  const startY = options.y !== undefined ? clamp(options.y,0,Math.max(0,state.worldHeight-h-40)) : (isCreature && !canFly ? 0 : (affected && !canFly ? 260 + Math.random()*160 : 90 + Math.random()*Math.min(480, state.worldHeight - 180)));
+
+  const entity = {
+    el, canvas, label, moodEl:mood, def:data, type:isCreature?"creature":"object", drawing,
+    animations:def.animations || {},
+    effects:def.effects || {},
+    currentAction:"Idle",
+    animIndex:0,
+    animClock:0,
+    x, y:startY, w, h,
+    vx:(Math.random()-.5)*num(data["Velocidade máxima"] || data["Velocidade"],0),
+    vy:0,
+    rot:0,
+    born:performance.now(),
+    onGround:false,
+    health:options.health !== undefined ? options.health : num(data.Vida, isCreature ? 30 : 10),
+    energy:num(data.Energia, isCreature ? 20 : 0),
+    fear:num(data.Medo,0),
+    courage:num(data.Coragem,5),
+    aggression:num(data.Agressividade, yes(data.Predador) ? 7 : 2),
+    mood:data["Humor inicial"] || "Calmo",
+    aiTimer:0,
+    buildTimer:2500 + Math.random()*3000,
+    attackCooldown:0,
+    builtCount:options.builtCount || 0
+  };
+  drawEntityFrame(entity, drawing);
+  entity.el.addEventListener("pointerdown", ev => startEntityDrag(ev, entity));
+  state.entities.push(entity);
+  applyEntityTransform(entity);
+  if(options.save !== false) saveCurrentWorldState(false);
+
+  if(!options.silent && isCreature){
+    log(`Criatura criada:
+nome=${data.Nome || "Criatura"}
+mente=${data.Inteligência || "Instinto"} | IA=${data.IA || "Neutra"} | humor=${entity.mood}
+locomoção=${data["Tipo de locomoção"] || "Andar"} | ataque=${data.Ataque || data["Pode atacar"] || "Não"}`);
+  }else if(!options.silent){
+    log(`Objeto criado:
+nome=${data.Nome || "Objeto"}
+massa=${data.Massa || "1"} kg | gravidade=${data["Gravidade do objeto"] || "9.8"} | colisão=${data.Colisão || "Sim"} | material=${data.Material || "?"}`);
+  }
+}
+function drawEntityFrame(entity, drawing){
+  drawing = drawing || entity.drawing || fallbackDrawing("#fff");
+  const canvas = entity.canvas;
+  canvas.width = drawing.w;
+  canvas.height = drawing.h;
+  const scale = 4;
+  canvas.style.width = (drawing.w*scale) + "px";
+  canvas.style.height = (drawing.h*scale) + "px";
+  entity.w = drawing.w * scale;
+  entity.h = drawing.h * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0,0,drawing.w,drawing.h);
+  const data = entity.def || {};
+  const hasBg = (data["Fundo do desenho"] || "Transparente") === "Com cor";
+  if(hasBg){
+    ctx.fillStyle = data["Cor do fundo"] || "#000";
+    ctx.fillRect(0,0,drawing.w,drawing.h);
+  }
+  drawing.pixels.forEach((col,i)=>{
+    if(!col) return;
+    ctx.fillStyle = col;
+    ctx.fillRect(i%drawing.w, Math.floor(i/drawing.w), 1, 1);
+  });
+}
+function updateEntityAnimation(entity, dt){
+  const action = entity.currentAction || "Idle";
+  const frames = entity.animations && entity.animations[action] && entity.animations[action].length
+    ? entity.animations[action]
+    : (entity.animations && entity.animations.Idle && entity.animations.Idle.length ? entity.animations.Idle : null);
+  if(!frames) return;
+  entity.animClock += dt * 1000;
+  const current = frames[entity.animIndex % frames.length];
+  const duration = current.duration || 180;
+  if(entity.animClock >= duration){
+    entity.animClock = 0;
+    entity.animIndex = (entity.animIndex + 1) % frames.length;
+    drawEntityFrame(entity, frames[entity.animIndex].drawing);
+  }
+}
+function updateCreatureAI(e, dt){
+  const d = e.def;
+  e.aiTimer -= dt * 1000;
+  e.attackCooldown -= dt * 1000;
+  e.buildTimer -= dt * 1000;
+
+  if(e.aiTimer <= 0){
+    e.aiTimer = 700 + Math.random()*900;
+    const speed = num(d.Velocidade || d["Velocidade máxima"],40);
+    const personality = d.Personalidade || "Curioso";
+    const ia = d.IA || "Neutra";
+    const locomotion = d["Tipo de locomoção"] || "Andar";
+
+    let nearest = null, nearestDist = Infinity;
+    for(const other of state.entities){
+      if(other === e || other.type !== "creature") continue;
+      const dist = Math.abs((other.x+other.w/2) - (e.x+e.w/2));
+      if(dist < nearestDist){ nearestDist = dist; nearest = other; }
+    }
+
+    e.currentAction = Math.abs(e.vx) > 2 ? "Andar" : "Idle";
+
+    if(nearest && nearestDist < num(d["Distância para fugir"],90) && (personality === "Medroso" || e.fear > e.courage)){
+      const dir = nearest.x < e.x ? 1 : -1;
+      e.vx = dir * speed;
+      e.mood = "Com medo";
+      e.currentAction = "Fugir";
+    }else if(nearest && nearestDist < num(d["Distância para atacar"],55) && (ia === "Hostil" || personality === "Agressivo" || yes(d.Predador))){
+      const dir = nearest.x < e.x ? -1 : 1;
+      e.vx = dir * speed * 0.65;
+      e.mood = "Agressivo";
+      e.currentAction = "Atacar";
+      if((yes(d.Ataque) || yes(d["Pode atacar"])) && e.attackCooldown <= 0){
+        const damage = Math.max(1, num(d.Dano,5) - num(nearest.def.Defesa,0) - num(nearest.def.Armadura,0));
+        nearest.health -= damage;
+        if(yes(d["Efeito ao atacar"])) playCreatureEffect(e, "Ataque", nearest);
+        e.attackCooldown = 1200;
+        log((d.Nome || "Criatura") + " atacou " + (nearest.def.Nome || "criatura") + " causando " + damage + " de dano.");
+        if(nearest.health <= 0 && yes(nearest.def["Pode morrer"] || "Sim")){
+          if(yes(nearest.def["Efeito ao morrer"])) playCreatureEffect(nearest, "Morte", null);
+          nearest.el.remove();
+          state.entities = state.entities.filter(x=>x!==nearest);
+          log((nearest.def.Nome || "Criatura") + " morreu.");
+        }
+      }
+    }else{
+      if(Math.random() < .55){
+        const dir = Math.random()<.5 ? -1 : 1;
+        if(locomotion !== "Parado") e.vx = dir * speed * (0.25 + Math.random()*0.55);
+        e.mood = personality === "Calmo" ? "Calmo" : (personality === "Curioso" ? "Curioso" : e.mood);
+        e.currentAction = Math.abs(e.vx) > 2 ? "Andar" : "Idle";
+      }else{
+        e.vx *= .25;
+        e.currentAction = "Idle";
+      }
+    }
+
+    if(e.moodEl) e.moodEl.textContent = e.mood + " • Vida " + Math.max(0,Math.floor(e.health));
+    if(e.label) e.label.textContent = d.Nome || "Criatura";
+  }
+
+  if(canCreatureBuild(e) && e.buildTimer <= 0 && canBuildMore(e)){
+    e.buildTimer = 6000 + Math.random()*7000;
+    buildCreatureStructure(e);
+  }
+}
+function canCreatureBuild(e){
+  const d=e.def;
+  return e.type === "creature" && yes(d["Pode construir"]) && ["Inteligente","Avançada"].includes(d.Inteligência || "") && e.health > 0;
+}
+function canBuildMore(e){
+  const max = num(e.def["Quantidade máxima de construções"], 8);
+  return max <= 0 || e.builtCount < max;
+}
+function buildCreatureStructure(e){
+  const d=e.def;
+  e.builtCount++;
+  e.currentAction = "Construir";
+
+  const buildDef = chooseBuildDefinition(e);
+  const x = clamp(e.x + (Math.random()<.5 ? -90 : 90), 0, state.worldSize-100);
+  const record = buildDef ? {
+    kind:"saved",
+    x,
+    data:buildDef.data,
+    drawing:buildDef.drawing,
+    label:buildDef.data.Nome || "Construção"
+  } : {
+    kind:"hut",
+    x,
+    label:d["Tipo de construção"] || "Cabana"
+  };
+  restoreConstruction(record);
+  state.constructions.push(record);
+  if(buildDef){
+    log((d.Nome || "Criatura inteligente") + " construiu uma criação salva: " + (buildDef.data.Nome || "Construção") + ".");
+  }else{
+    log((d.Nome || "Criatura inteligente") + " construiu: " + (d["Tipo de construção"] || "Cabana") + ".");
+  }
+  saveCurrentWorldState(false);
+}
+function chooseBuildDefinition(e){
+  const d = e.def || {};
+  if(!yes(d["Construção usa criação salva"] || "Sim")) return null;
+
+  const raw = [
+    d["Construções que pode criar"] || "",
+    d["Tipo de construção"] || ""
+  ].join(",");
+  const wanted = raw.split(",").map(x=>x.trim()).filter(Boolean);
+
+  for(const name of wanted){
+    const exact = findKey(state.objects, name);
+    if(exact) return state.objects[exact];
+  }
+
+  const structures = Object.values(state.objects || {}).filter(obj=>{
+    const data = obj.data || {};
+    return obj.type === "object" && (
+      String(data["Tipo de criação"] || "").toLowerCase().includes("estrutura") ||
+      String(data.Categoria || "").toLowerCase().includes("estrutura")
+    );
+  });
+  if(structures.length) return structures[Math.floor(Math.random()*structures.length)];
+  return null;
+}
+function fallbackDrawing(color){
+  return {w:8,h:8,pixels:Array(64).fill(color || "#fff")};
+}
+function applyEntityTransform(e){
+  const fly = canEntityFly(e);
+  const float = fly ? Math.sin((performance.now()-e.born)/450)*8 : 0;
+  e.el.style.left = e.x + "px";
+  e.el.style.bottom = (20 + e.y + float) + "px";
+  e.el.style.transform = `rotate(${e.rot}deg)`;
+}
+function deleteEntity(name){
+  const lower = name.toLowerCase();
+  for(let i=state.entities.length-1;i>=0;i--){
+    const e=state.entities[i];
+    if((e.def.Nome || "").toLowerCase() === lower){
+      e.el.remove();
+      state.entities.splice(i,1);
+      saveCurrentWorldState(false);
+      log("Removido: " + name);
+      return;
+    }
+  }
+  log("Nenhum objeto com nome: " + name);
+}
+
+/* Physics loop */
+let lastFrame = performance.now();
+function physicsLoop(now){
+  const dt = Math.min(.04,(now-lastFrame)/1000);
+  lastFrame = now;
+  for(const e of state.entities){
+    if(e.isDragging){
+      applyEntityTransform(e);
+      continue;
+    }
+    const d=e.def;
+    const affected=yes(d["Afetado pela gravidade"]) || yes(d["Gravidade afetada"]);
+    const fly=yes(d["Pode voar"]);
+    const gravity=num(d["Gravidade do objeto"],9.8)*34;
+    const elasticity=clamp(num(d.Elasticidade,0),0,1);
+    const friction=clamp(num(d.Atrito,.5),0,10);
+    if(affected && !fly){
+      e.vy -= gravity*dt;
+      e.y += e.vy*dt;
+      if(e.y <= 0){
+        e.y = 0;
+        if(Math.abs(e.vy)>35 && elasticity>0) e.vy = -e.vy*elasticity;
+        else e.vy = 0;
+        e.vx *= Math.max(0,1-friction*dt);
+      }
+    }
+    if(Math.abs(e.vx)>0.01){
+      e.x += e.vx*dt;
+      if(e.x<0 || e.x>state.worldSize-e.w){
+        e.x=clamp(e.x,0,state.worldSize-e.w);
+        e.vx *= -0.3;
+      }
+    }
+    if(e.type === "creature") updateCreatureAI(e, dt);
+    updateEntityAnimation(e, dt);
+    if(yes(d["Pode rolar"])) e.rot += e.vx*dt*4;
+    applyEntityTransform(e);
+  }
+  if(isCurrentWorldPersistent() && !state.loadingWorldState && now - state.lastWorldSave > 3000){
+    state.lastWorldSave = now;
+    saveCurrentWorldState(false);
+  }
+  requestAnimationFrame(physicsLoop);
+}
+requestAnimationFrame(physicsLoop);
+
+
+/* World persistence */
+function isCurrentWorldPersistent(){
+  return !!(state.selectedWorld && (state.selectedWorld.persistent || "Sim") === "Sim");
+}
+function clearWorldContents(){
+  state.entities.forEach(e=>{ if(e.el) e.el.remove(); });
+  state.entities = [];
+  state.constructions.forEach(c=>{ if(c.el) c.el.remove(); });
+  document.querySelectorAll("#world .entity, #world .construction").forEach(el=>el.remove());
+  state.constructions = [];
+}
+function serializeEntity(e){
+  return {
+    type:e.type,
+    data:e.def,
+    drawing:e.drawing,
+    animations:e.animations || {},
+    x:e.x,
+    y:e.y,
+    health:e.health,
+    builtCount:e.builtCount || 0
+  };
+}
+function saveCurrentWorldState(verbose=false){
+  if(state.loadingWorldState || !isCurrentWorldPersistent()) return;
+  const world = state.selectedWorld;
+  world.savedState = {
+    currentBiome:state.currentBiome,
+    entities:state.entities.map(serializeEntity),
+    constructions:state.constructions.map(c=>({kind:c.kind,x:c.x,label:c.label,data:c.data || null,drawing:c.drawing || null})),
+    savedAt:Date.now()
+  };
+  state.worlds[world.id] = world;
+  saveStorage();
+  if(verbose) log("Mundo persistente salvo: " + world.name);
+}
+function loadWorldState(world){
+  if(!world || (world.persistent || "Sim") !== "Sim" || !world.savedState) return;
+  state.loadingWorldState = true;
+  const saved = world.savedState;
+  if(saved.currentBiome && state.biomes[saved.currentBiome]) applyBiome(saved.currentBiome, state.biomes[saved.currentBiome]);
+  (saved.constructions || []).forEach(rec=>{
+    restoreConstruction(rec);
+    state.constructions.push(rec);
+  });
+  (saved.entities || []).forEach(rec=>{
+    spawnObject({type:rec.type,data:rec.data,drawing:rec.drawing,animations:rec.animations}, {x:rec.x,y:rec.y,health:rec.health,builtCount:rec.builtCount,save:false,silent:true});
+  });
+  state.loadingWorldState = false;
+}
+function restoreConstruction(record){
+  const c = document.createElement("div");
+  c.className = "construction";
+  c.style.left = clamp(record.x || 0, 0, state.worldSize-100) + "px";
+  if(record.kind === "saved" && record.drawing){
+    const canvas = document.createElement("canvas");
+    const drawing = record.drawing;
+    canvas.width = drawing.w;
+    canvas.height = drawing.h;
+    canvas.style.width = (drawing.w * 4) + "px";
+    canvas.style.height = (drawing.h * 4) + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    const data = record.data || {};
+    const hasBg = (data["Fundo do desenho"] || "Transparente") === "Com cor";
+    if(hasBg){
+      ctx.fillStyle = data["Cor do fundo"] || "#000";
+      ctx.fillRect(0,0,drawing.w,drawing.h);
+    }
+    drawing.pixels.forEach((col,i)=>{
+      if(!col) return;
+      ctx.fillStyle = col;
+      ctx.fillRect(i%drawing.w, Math.floor(i/drawing.w), 1, 1);
+    });
+    const label = document.createElement("span");
+    label.className = "builtLabel";
+    label.textContent = record.label || data.Nome || "Construção";
+    c.append(canvas,label);
+  }else{
+    c.innerHTML = `<div class="hut"></div><span class="builtLabel">${escapeHtml(record.label || "Cabana")}</span>`;
+  }
+  record.el = c;
+  $("world").appendChild(c);
+  return c;
+}
+
+/* Biome */
+function applyBiome(name,def){
+  const data = def.data || {};
+  state.currentBiome = name;
+  $("currentBiome").textContent = name;
+  const sky = data["Cor do céu"] || "#000000";
+  const ground = data["Cor do chão"] || "#ffffff";
+  $("viewport").style.background = sky;
+  $("world").style.background = sky;
+  $("groundLine").style.borderTopColor = ground;
+  $("groundLine").style.boxShadow = `0 2px 0 ${hexToRgba(ground,.22)}`;
+  const grav = data.Gravidade || "Normal";
+  state.variables.biomaGravidade = grav;
+  saveCurrentWorldState(false);
+}
+function hexToRgba(hex,a){
+  try{
+    const h=hex.replace("#","");
+    const r=parseInt(h.slice(0,2),16), g=parseInt(h.slice(2,4),16), b=parseInt(h.slice(4,6),16);
+    return `rgba(${r},${g},${b},${a})`;
+  }catch(_){return `rgba(255,255,255,${a})`}
+}
+
+/* Saved / Variables / Storage */
+function renderSaved(){
+  const all = [
+    ...Object.keys(state.objects).map(k=>({name:k,kind:state.objects[k].type==="creature"?"Criatura":"Objeto",def:state.objects[k]})),
+    ...Object.keys(state.biomes).filter(k=>k!=="Natural").map(k=>({name:k,kind:"Bioma",def:state.biomes[k]}))
+  ];
+  const box = $("savedList");
+  box.innerHTML = `
+    <div class="plusSavedCard" onclick="newObjectFromSaved()">
+      <div class="plusIcon">+</div>
+      <b>Criar outro objeto</b>
+      <span class="mini">Volta para o editor completo de objeto.</span>
+    </div>
+  `;
+  if(!all.length){ return; }
+  for(const item of all){
+    const card = document.createElement("div");
+    card.className = "card";
+    const prev = document.createElement("canvas");
+    prev.className = "preview";
+    drawPreview(prev,item.def.drawing,item.def.data);
+    const title = document.createElement("b");
+    title.textContent = item.name;
+    const mini = document.createElement("div");
+    mini.className = "mini";
+    mini.textContent = `${item.kind} • ${item.def.data.Categoria || item.def.data.Tipo || ""} • ${item.def.data.Raridade || ""}`;
+    const desc = document.createElement("div");
+    desc.className = "mini";
+    desc.textContent = item.def.data.Descrição || "Sem descrição.";
+    const btn = document.createElement("button");
+    btn.className = "primary";
+    btn.textContent = item.kind === "Bioma" ? "Aplicar" : "Spawnar";
+    btn.onclick = () => createByName(item.name);
+    const edit = document.createElement("button");
+    edit.className = "secondary";
+    edit.textContent = "Modificar";
+    edit.onclick = () => editSaved(item.kind, item.name);
+    const del = document.createElement("button");
+    del.className = "danger";
+    del.textContent = "Apagar salvo";
+    del.onclick = () => {
+      if(item.kind==="Objeto" || item.kind==="Criatura") delete state.objects[item.name];
+      else delete state.biomes[item.name];
+      saveStorage(); renderSaved(); log("Salvo apagado: " + item.name);
+    };
+    card.append(prev,title,mini,desc,btn,edit,del);
+    box.appendChild(card);
+  }
+}
+
+function setFormValues(prefix, data){
+  Object.entries(data || {}).forEach(([name,value])=>setField(prefix,name,value));
+}
+function editSaved(kind, name){
+  initCreate();
+  if(kind === "Bioma"){
+    const def = state.biomes[name];
+    if(!def) return;
+    setCreateTab("biome");
+    state.editingCreation = {kind:"Bioma", name};
+    setFormValues("bio", def.data);
+    if(def.drawing) setDrawing("bio", def.drawing);
+    log("Editando bioma salvo: " + name);
+    return;
+  }
+  const def = state.objects[name];
+  if(!def) return;
+  setCreateTab("object");
+  state.createMode = def.type === "creature" || def.data["Tipo de criação"] === "Criatura" ? "creature" : "object";
+  renderCreationForm();
+  state.editingCreation = {kind:def.type === "creature" ? "Criatura" : "Objeto", name};
+  setFormValues("obj", def.data);
+  if(def.drawing) setDrawing("obj", def.drawing);
+  state.animations = JSON.parse(JSON.stringify(def.animations || {}));
+  renderAnimationFrames();
+  log("Editando salvo: " + name);
+}
+
+function drawPreview(canvas,drawing,data){
+  drawing = drawing || fallbackDrawing(data?.["Cor principal"] || "#fff");
+  canvas.width = drawing.w; canvas.height = drawing.h;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled=false;
+  if(data && (data["Fundo do desenho"]==="Com cor" || data["Fundo do mapa"]==="Com cor")){
+    ctx.fillStyle = data["Cor do fundo"] || data["Cor do céu"] || "#000";
+    ctx.fillRect(0,0,drawing.w,drawing.h);
+  }
+  drawing.pixels.forEach((col,i)=>{
+    if(!col)return;
+    ctx.fillStyle=col;
+    ctx.fillRect(i%drawing.w,Math.floor(i/drawing.w),1,1);
+  });
+}
+function newObjectFromSaved(){
+  setCreateTab("object");
+  state.createMode = "object";
+  state.editingCreation = null;
+  state.animations = {};
+  state.effects = {};
+  renderCreationForm();
+  clearObjectFields();
+  setTimeout(() => {
+    const target = $("objectForm");
+    if(target) target.scrollIntoView({behavior:"smooth", block:"start"});
+  }, 50);
+}
+function clearObjectFields(){
+  const fields = state.createMode === "creature" ? CREATURE_FIELDS : OBJECT_FIELDS;
+  fields.forEach(f=>{
+    if(!f.name) return;
+    const el = $("obj_" + safe(f.name));
+    if(!el) return;
+    if(el.tagName === "SELECT") el.selectedIndex = 0;
+    else el.value = f.default || "";
+    if(el.type === "range" && el.nextElementSibling) el.nextElementSibling.textContent = el.value;
+  });
+  if(state.editors.obj) clearEditor("obj");
+  state.animations = {};
+  state.effects = {};
+  renderAnimationFrames();
+  renderEffectFrames();
+}
+function saveVariable(){
+  const name=$("varName").value.trim();
+  const value=$("varValue").value.trim() || "true";
+  if(!name){ log("Variável não salva: coloque um nome."); return; }
+  state.variables[name]=value;
+  $("varName").value=""; $("varValue").value="";
+  saveStorage(); renderVariables();
+  log("Variável salva: " + name + " = " + value);
+}
+function renderVariables(){
+  const keys=Object.keys(state.variables);
+  $("varList").innerHTML = keys.length ? keys.map(k=>`<div class="card"><b>${escapeHtml(k)}</b><span class="mini">${escapeHtml(state.variables[k])}</span></div>`).join("") : `<div class="card">Nenhuma variável criada.</div>`;
+}
+function printVariables(){
+  const keys=Object.keys(state.variables);
+  if(!keys.length){ log("Variáveis: nenhuma criada."); return; }
+  log("VARIÁVEIS:\n" + keys.map(k=>`${k} = ${state.variables[k]}`).join("\n"));
+}
+function saveStorage(){
+  localStorage.setItem(storeKey, JSON.stringify({
+    objects:state.objects,
+    biomes:Object.fromEntries(Object.entries(state.biomes).filter(([k])=>k!=="Natural")),
+    variables:state.variables,
+    worlds:state.worlds
+  }));
+}
+function loadStorage(){
+  try{
+    const raw = localStorage.getItem(storeKey);
+    if(!raw) return;
+    const data = JSON.parse(raw);
+    state.objects = data.objects || {};
+    state.biomes = {...state.biomes,...(data.biomes || {})};
+    state.variables = data.variables || {};
+    state.worlds = data.worlds || {};
+  }catch(e){ console.warn(e); }
+}
+
+/* Examples */
+function fillStone(){
+  initCreate();
+  state.createMode = "object";
+  renderCreationForm();
+  setField("obj","Nome","Pedra");
+  setField("obj","Descrição","Uma pedra pixelada com massa, gravidade, colisão e dureza.");
+  setField("obj","Categoria","Objeto");
+  setField("obj","Tamanho","16 x 16");
+  setField("obj","Massa","4");
+  setField("obj","Peso","4");
+  setField("obj","Material","Pedra");
+  setField("obj","Cor principal","#8a8a8a");
+  setField("obj","Fundo do desenho","Transparente");
+  setField("obj","Afetado pela gravidade","Sim");
+  setField("obj","Gravidade do objeto","9.8");
+  setField("obj","Pode voar","Não");
+  setField("obj","Atrito","0.8");
+  setField("obj","Elasticidade","0.05");
+  setField("obj","Dureza","8");
+  setField("obj","Resistência","7");
+  setField("obj","Vida","25");
+  setField("obj","Colisão","Sim");
+  setField("obj","Pode rolar","Sim");
+
+  const ed = state.editors.obj;
+  ed.w=16; ed.h=16; ed.pixels=Array(256).fill(null);
+  $("obj_pw").value=16; $("obj_ph").value=16;
+  const rows = [
+    "0000001111100000",
+    "0000112222210000",
+    "0001222222221000",
+    "0012222222222100",
+    "0122222222222210",
+    "0122222222222210",
+    "1222222222222221",
+    "1222222222222221",
+    "1222222222222220",
+    "0122222222222210",
+    "0122222222222100",
+    "0012222222221000",
+    "0001222222210000",
+    "0000112221000000",
+    "0000001110000000",
+    "0000000000000000"
+  ];
+  const colors = {"0":null,"1":"#555555","2":"#9c9c9c"};
+  rows.join("").split("").forEach((ch,i)=>ed.pixels[i]=colors[ch]);
+  renderCanvas("obj");
+  log("Exemplo Pedra carregado. Agora você pode editar ou clicar em Salvar objeto.");
+}
+
+function fillCreatureExample(){
+  initCreate();
+  state.createMode = "creature";
+  renderCreationForm();
+  setField("obj","Nome","Andarilho");
+  setField("obj","Descrição","Uma criatura simples com mente, medo, curiosidade e movimento próprio.");
+  setField("obj","Categoria","Animal");
+  setField("obj","Tamanho","16 x 18");
+  setField("obj","Peso","7");
+  setField("obj","Massa","7");
+  setField("obj","Material do corpo","Carne");
+  setField("obj","Cor","#78d17b");
+  setField("obj","Quantidade de membros","4");
+  setField("obj","Tipo de locomoção","Andar");
+  setField("obj","Velocidade","55");
+  setField("obj","Vida","45");
+  setField("obj","Energia","30");
+  setField("obj","Stamina","25");
+  setField("obj","Inteligência","Básica");
+  setField("obj","Personalidade","Curioso");
+  setField("obj","Sentimentos","Sim");
+  setField("obj","Medo","2");
+  setField("obj","Coragem","5");
+  setField("obj","Agressividade","2");
+  setField("obj","Sociabilidade","5");
+  setField("obj","Humor inicial","Curioso");
+  setField("obj","Dieta","Onívoro");
+  setField("obj","Ataque","Sim");
+  setField("obj","Pode atacar","Sim");
+  setField("obj","Dano","4");
+  setField("obj","IA","Neutra");
+  setField("obj","Distância para fugir","90");
+  setField("obj","Distância para atacar","45");
+  setField("obj","Inteligência","Inteligente");
+  setField("obj","Pode construir","Sim");
+  setField("obj","Construção usa criação salva","Sim");
+  setField("obj","Construções que pode criar","Cabana");
+  setField("obj","Quantidade máxima de construções","8");
+
+  const ed = state.editors.obj;
+  ed.w=16; ed.h=18; ed.pixels=Array(16*18).fill(null);
+  $("obj_pw").value=16; $("obj_ph").value=18;
+  const rows = [
+    "0000001111000000",
+    "0000012222100000",
+    "0000122222210000",
+    "0000123223210000",
+    "0000122222210000",
+    "0000012222100000",
+    "0000001111000000",
+    "0000011111100000",
+    "0001121111211000",
+    "0011221111221100",
+    "0011111111111100",
+    "0001111111111000",
+    "0000111111110000",
+    "0000011111100000",
+    "0000011001100000",
+    "0000110000110000",
+    "0001100000011000",
+    "0000000000000000"
+  ];
+  const colors = {"0":null,"1":"#2d7d3a","2":"#78d17b","3":"#ffffff"};
+  rows.join("").split("").forEach((ch,i)=>ed.pixels[i]=colors[ch]);
+  renderCanvas("obj");
+
+  state.animations = {Idle:[], Andar:[]};
+  state.effects = {Ataque:[], Morte:[]};
+  addAnimationFrame();
+  $("animAction").value = "Andar";
+  renderAnimationFrames();
+  // frame 1
+  state.animations.Andar.push({duration:160,drawing:getDrawing("obj")});
+  // frame 2 with legs swapped
+  const d2 = getDrawing("obj");
+  const swap = (x,y,col)=>{ if(x>=0&&x<d2.w&&y>=0&&y<d2.h) d2.pixels[y*d2.w+x]=col; };
+  for(let x=0;x<16;x++){ swap(x,16,null); swap(x,17,null); }
+  swap(4,16,"#2d7d3a"); swap(5,17,"#2d7d3a"); swap(11,16,"#2d7d3a"); swap(10,17,"#2d7d3a");
+  state.animations.Andar.push({duration:160,drawing:d2});
+  renderAnimationFrames();
+
+  // Efeito de ataque simples
+  state.effects.Ataque = [
+    {duration:90,drawing:{w:8,h:8,pixels:[
+      null,null,null,"#ffffff","#ffffff",null,null,null,
+      null,null,"#ffffff","#ff5555","#ff5555","#ffffff",null,null,
+      null,"#ffffff","#ff5555","#ff2222","#ff2222","#ff5555","#ffffff",null,
+      "#ffffff","#ff5555","#ff2222","#ffff66","#ffff66","#ff2222","#ff5555","#ffffff",
+      "#ffffff","#ff5555","#ff2222","#ffff66","#ffff66","#ff2222","#ff5555","#ffffff",
+      null,"#ffffff","#ff5555","#ff2222","#ff2222","#ff5555","#ffffff",null,
+      null,null,"#ffffff","#ff5555","#ff5555","#ffffff",null,null,
+      null,null,null,"#ffffff","#ffffff",null,null,null
+    ]}},
+    {duration:90,drawing:{w:10,h:10,pixels:Array(100).fill(null).map((_,i)=>{
+      const x=i%10,y=Math.floor(i/10); return (x===y || x===9-y || x===4 || y===4) ? "#ff3333" : null;
+    })}}
+  ];
+  state.effects.Morte = [
+    {duration:120,drawing:{w:10,h:10,pixels:Array(100).fill(null).map((_,i)=>{
+      const x=i%10,y=Math.floor(i/10); const dx=x-4.5,dy=y-4.5; return (dx*dx+dy*dy<13) ? "#888888" : null;
+    })}},
+    {duration:120,drawing:{w:12,h:12,pixels:Array(144).fill(null).map((_,i)=>{
+      const x=i%12,y=Math.floor(i/12); return (y<4 && (x+y)%2===0) ? "#555555" : null;
+    })}}
+  ];
+  renderEffectFrames();
+
+  log("Exemplo de criatura carregado com animação de Andar e efeitos de ataque/morte. Você pode salvar e usar .create Andarilho.");
+}
+
+function fillBiome(){
+  setField("bio","Nome","Floresta Cinza");
+  setField("bio","Descrição","Bioma escuro, frio, silencioso e pixelado.");
+  setField("bio","Tipo","Floresta");
+  setField("bio","Clima","Neutro");
+  setField("bio","Temperatura","13");
+  setField("bio","Umidade","70");
+  setField("bio","Cor do céu","#050509");
+  setField("bio","Cor do chão","#bdbdbd");
+  setField("bio","Textura do terreno","Linha cinza fina");
+  setField("bio","Flora","Árvores cinzas");
+  setField("bio","Fauna","Criaturas neutras");
+  setField("bio","Quantidade de vida","Média");
+  const ed = state.editors.bio;
+  ed.w=32; ed.h=12; ed.pixels=Array(384).fill(null);
+  $("bio_pw").value=32; $("bio_ph").value=12;
+  for(let x=0;x<32;x++){
+    const h = 7 + Math.floor(Math.sin(x*.7)*2);
+    for(let y=h;y<12;y++) ed.pixels[y*32+x] = "#5d5d5d";
+    if(x%5===0) for(let y=3;y<h;y++) ed.pixels[y*32+x] = "#9f9f9f";
+  }
+  renderCanvas("bio");
+  log("Exemplo Floresta Cinza carregado. Você pode salvar ou aplicar.");
+}
+
+window.addEventListener("resize",()=>{resizeWorldHeight(); updateCamera(state.cameraX, state.cameraY);});
+setWorldSize(2400);
+</script>
+</body>
+</html>
